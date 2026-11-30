@@ -6,6 +6,7 @@
   <title>FNAF ONLINE // P2P & Local Co-Op</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.3.6/dist/mqtt.min.js"></script>
   <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <style>
@@ -112,6 +113,14 @@
 </head>
 <body class="scanlines min-h-screen flex flex-col">
 
+  <!-- MARCA DE AGUA: PAÍS DEL SERVIDOR / HOST -->
+  <div id="host-country-watermark"
+    class="fixed bottom-2.5 right-3 z-40 pointer-events-none bg-black/75 border border-red-900/70 px-2.5 py-1 rounded text-[10px] sm:text-xs text-gray-300 tracking-wider shadow-lg flex items-center gap-1.5 backdrop-blur-xs">
+    <span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></span>
+    <span class="text-gray-400">HOST SERVER:</span>
+    <span id="watermark-country-text" class="text-red-400 font-bold">DETECTANDO...</span>
+  </div>
+
   <!-- NOTIFICACIONES -->
   <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
 
@@ -140,28 +149,31 @@
   </div>
 
   <!-- ==========================================
-       PANTALLA 1: MENÚ PRINCIPAL (.IO LOBBY)
+       PANTALLA 1: MENÚ PRINCIPAL + LISTA PÚBLICA SIN BD
   =========================================== -->
-  <div id="screen-menu" class="flex-1 flex flex-col items-center justify-center p-4 max-w-4xl mx-auto w-full">
-    <div class="text-center mb-5">
-      <div class="inline-block px-3 py-1 rounded-full border border-red-800 bg-red-950/40 text-red-400 text-xs mb-2 tracking-widest">
-        P2P SERVERLESS ENGINE // VOICE RADIO + SVG EDITION
+  <div id="screen-menu" class="flex-1 flex flex-col items-center justify-center p-3 sm:p-4 max-w-5xl mx-auto w-full">
+    <div class="text-center mb-4">
+      <div class="inline-block px-3 py-1 rounded-full border border-red-800 bg-red-950/40 text-red-400 text-xs mb-1.5 tracking-widest">
+        P2P SERVERLESS ENGINE // PUBLIC MQTT LOBBY + VOICE RADIO + SVG EDITION
       </div>
-      <h1 class="font-title text-4xl sm:text-6xl font-black text-red-500 neon-text tracking-wider">
+      <h1 class="font-title text-3xl sm:text-6xl font-black text-red-500 neon-text tracking-wider">
         FNAF ONLINE
       </h1>
-      <p class="text-gray-400 text-sm sm:text-base mt-1">
-        Multijugador Cooperativo Asimétrico (1 a 4 Jugadores)
+      <p class="text-gray-400 text-xs sm:text-base mt-1">
+        Multijugador Cooperativo Asimétrico (1 a 4 Jugadores) • Cero Servidores / Cero Base de Datos
       </p>
     </div>
 
-    <div class="w-full bg-[#0e0e14] neon-border rounded-xl p-5 sm:p-6 shadow-2xl space-y-5">
-      <!-- Alias + Botón Audio -->
+    <div class="w-full bg-[#0e0e14] neon-border rounded-xl p-4 sm:p-6 shadow-2xl space-y-5">
+      <!-- Alias + Plataforma + Botón Audio -->
       <div class="flex flex-col sm:flex-row gap-3 items-center justify-between border-b border-gray-800 pb-4">
         <div class="flex items-center gap-3 w-full sm:w-auto">
           <div id="menu-helpy-preview" class="w-11 h-11 shrink-0"></div>
-          <div>
-            <label class="block text-xs text-gray-400 uppercase tracking-wider">Alias de Guardia:</label>
+          <div class="flex-1">
+            <div class="flex items-center gap-2">
+              <label class="block text-xs text-gray-400 uppercase tracking-wider">Alias de Guardia:</label>
+              <span id="my-platform-badge" class="text-[10px] px-2 py-0.5 rounded bg-gray-900 border border-cyan-700/60 text-cyan-300 font-bold">DETECTANDO...</span>
+            </div>
             <input id="input-player-name" type="text" maxlength="14" value="Guardia_01"
               class="w-full sm:w-56 bg-black border border-gray-700 focus:border-red-500 rounded-lg px-3 py-1.5 text-red-400 font-bold outline-none mt-1" />
           </div>
@@ -195,21 +207,25 @@
       </div>
 
       <!-- Modos -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1">
         <div class="bg-black/60 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
           <div>
             <div class="text-red-400 font-bold text-lg flex items-center gap-2"><span>🌐</span> CREAR SALA ONLINE</div>
-            <p class="text-xs text-gray-400 mt-1">Tu PC/Celu actúa como Host ligero P2P. Invita hasta 3 amigos con código.</p>
+            <p class="text-xs text-gray-400 mt-1">Tu PC/Celu actúa como Host ligero P2P. Invita hasta 3 amigos con código o lista pública.</p>
+            <label class="mt-2.5 flex items-center gap-2 text-xs text-amber-300 cursor-pointer">
+              <input id="chk-public-room" type="checkbox" checked class="accent-red-500 w-4 h-4">
+              Publicar en Lista Pública (Sin BD)
+            </label>
           </div>
-          <button id="btn-create-online" class="mt-4 w-full py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold tracking-wider shadow-lg transition">
+          <button id="btn-create-online" class="mt-3 w-full py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold tracking-wider shadow-lg transition">
             CREAR SALA P2P
           </button>
         </div>
 
         <div class="bg-black/60 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
           <div>
-            <div class="text-amber-400 font-bold text-lg flex items-center gap-2"><span>🔗</span> UNIRSE A SALA</div>
-            <p class="text-xs text-gray-400 mt-1">Introduce el código de 5 letras que te pasó el Host.</p>
+            <div class="text-amber-400 font-bold text-lg flex items-center gap-2"><span>🔗</span> UNIRSE POR CÓDIGO</div>
+            <p class="text-xs text-gray-400 mt-1">Introduce el código de 5 letras que te pasó el Host o elige una sala abajo.</p>
             <input id="input-room-code" type="text" maxlength="6" placeholder="CÓDIGO (Ej: X9K2A)"
               class="mt-3 w-full bg-[#121218] border border-gray-700 focus:border-amber-400 rounded-lg px-3 py-2 text-center uppercase tracking-widest text-amber-300 font-bold outline-none" />
           </div>
@@ -229,8 +245,26 @@
         </div>
       </div>
 
-      <div class="text-[11px] text-gray-500 text-center pt-2 border-t border-gray-800/80">
-        Listo para <span class="text-gray-300">anyelo888ra-ux.github.io/fnaf-online/</span> • Radio Voz P2P + Gráficos SVG + Audio Ambiental
+      <!-- LISTA PÚBLICA DE SALAS (MQTT PÚBLICO SIN BASE DE DATOS) -->
+      <div class="bg-black/65 border border-gray-800 rounded-xl p-3.5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-800/80 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-cyan-400">📡 SALAS PÚBLICAS EN VIVO</span>
+            <span id="mqtt-status-badge" class="text-[10px] px-2 py-0.5 rounded bg-gray-900 border border-gray-700 text-gray-400">BUSCANDO RADAR...</span>
+          </div>
+          <button type="button" onclick="refreshPublicLobbyBroadcast()" class="px-2.5 py-1 rounded btn-retro text-[11px] text-cyan-300 font-bold">
+            ↻ ESCANEAR AHORA
+          </button>
+        </div>
+        <div id="public-rooms-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-48 overflow-y-auto pr-1">
+          <div class="col-span-full text-center py-4 text-xs text-gray-500">
+            Escuchando salas activas por red pública efímera (sin base de datos)...
+          </div>
+        </div>
+      </div>
+
+      <div class="text-[11px] text-gray-500 text-center pt-1 border-t border-gray-800/80">
+        Listo para <span class="text-gray-300">anyelo888ra-ux.github.io/fnaf-online/</span> • Lista Pública MQTT + Radio Voz P2P + Gráficos SVG
       </div>
     </div>
   </div>
@@ -243,7 +277,10 @@
       
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-4">
         <div>
-          <span id="lobby-badge" class="px-2.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-700 text-xs font-bold">SALA ONLINE P2P</span>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span id="lobby-badge" class="px-2.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-700 text-xs font-bold">SALA ONLINE P2P</span>
+            <span id="lobby-visibility-badge" class="px-2 py-0.5 rounded bg-cyan-950/60 text-cyan-300 border border-cyan-700/60 text-[10px] font-bold">PÚBLICA</span>
+          </div>
           <h2 id="lobby-game-title" class="font-title text-2xl sm:text-3xl font-bold text-white mt-1">FNAF 1 - TURNO NOCTURNO</h2>
         </div>
 
@@ -252,7 +289,6 @@
             <span>❓</span> <span>¿CÓMO JUGAR MI ROL?</span>
           </button>
 
-          <!-- BOTÓN CENTRAL DE LLAMADA DE VOZ (RADIO SATURADA) -->
           <button id="btn-voice-lobby" onclick="toggleVoiceRadio()" class="px-3.5 py-2.5 rounded-lg btn-retro border-amber-500/60 text-amber-300 font-bold text-xs flex items-center gap-2">
             <span>📞</span> <span>LLAMAR A TODOS (RADIO)</span>
           </button>
@@ -289,7 +325,7 @@
       <div class="bg-red-950/25 border border-red-900/60 rounded-lg p-3 text-xs text-red-200 flex items-start gap-2.5">
         <span class="text-lg">👁️</span>
         <div>
-          <strong>REGLA ASIMÉTRICA:</strong> Solo el <strong>Rol 1 (Oficina / Espectador)</strong> ve la habitación. Cada guardia tiene su propio <strong>Helpy</strong> equipado según su tarea. Activa la <strong>Radio P2P</strong> o usa las <strong>Alertas Rápidas</strong> si no tienes micrófono.
+          <strong>REGLA ASIMÉTRICA:</strong> Solo el <strong>Rol 1 (Oficina / Espectador)</strong> ve la habitación. Cada guardia tiene su propio <strong>Helpy</strong> equipado según su tarea y muestra su <strong>plataforma</strong> (PC / Móvil / platform not found on the server).
         </div>
       </div>
 
@@ -339,12 +375,10 @@
           ❓ <span class="hidden md:inline">MI ROL</span>
         </button>
 
-        <!-- BOTÓN CENTRAL RADIO VOZ EN PARTIDA -->
         <button id="btn-voice-game" onclick="toggleVoiceRadio()" class="px-2.5 py-1.5 rounded-lg btn-retro border-amber-500/70 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center gap-1.5">
           <span>📞</span> <span class="hidden sm:inline">LLAMAR A TODOS (RADIO)</span><span class="sm:hidden">RADIO</span>
         </button>
 
-        <!-- BOTÓN PTT EN PARTIDA -->
         <button id="btn-ptt-hold-game"
           onmousedown="setPttTalking(true)" onmouseup="setPttTalking(false)" onmouseleave="setPttTalking(false)"
           ontouchstart="event.preventDefault(); setPttTalking(true)" ontouchend="event.preventDefault(); setPttTalking(false)"
@@ -424,7 +458,6 @@
        PANTALLA 4: JUMPSCARE SVG ANIMADO / 6:00 AM
   =========================================== -->
   <div id="screen-gameover" class="hidden fixed inset-0 bg-black/95 z-50 flex flex-col items-center justify-center p-6 text-center">
-    <!-- Escena de Jumpscare SVG en pantalla completa -->
     <div id="jumpscare-stage" class="hidden fixed inset-0 flex items-center justify-center pointer-events-none z-0 jumpscare-strobe">
       <div id="jumpscare-svg-holder" class="w-80 h-80 sm:w-[460px] sm:h-[460px] jumpscare-active"></div>
     </div>
@@ -444,6 +477,70 @@
   <div id="voice-audio-pool" class="hidden"></div>
 
 <script>
+/**
+ * ============================================================================
+ * 0. DETECCIÓN DE PLATAFORMA Y PAÍS DEL HOST (MARCA DE AGUA)
+ * ============================================================================
+ */
+function detectarPlataforma() {
+  try {
+    const ua = navigator.userAgent || navigator.vendor || window.opera || "";
+    const isMobile = /android|iphone|ipad|ipod|blackberry|iemobile|opera mini|mobile/i.test(ua);
+    const isPC = /windows|macintosh|linux|x11|cros/i.test(ua);
+    if (isMobile) return "Móvil";
+    if (isPC) return "PC";
+    return "platform not found on the server";
+  } catch (e) {
+    return "platform not found on the server";
+  }
+}
+
+const MY_PLATFORM = detectarPlataforma();
+
+function updateWatermarkCountry(countryName, flagEmoji = "🌍") {
+  const el = document.getElementById("watermark-country-text");
+  if (el) {
+    el.textContent = `${flagEmoji} ${countryName.toUpperCase()}`;
+  }
+}
+
+async function detectHostCountry() {
+  // Intento 1: ipapi.co
+  try {
+    const res = await fetch("https://ipapi.co/json/", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.country_name) {
+        updateWatermarkCountry(data.country_name, data.country_code ? "🏴" : "🌍");
+        return data.country_name;
+      }
+    }
+  } catch (e) {}
+
+  // Intento 2: ipwho.is
+  try {
+    const res = await fetch("https://ipwho.is/", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.success && data.country) {
+        updateWatermarkCountry(data.country, data.flag && data.flag.emoji ? data.flag.emoji : "🌍");
+        return data.country;
+      }
+    }
+  } catch (e) {}
+
+  // Fallback por zona horaria local
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    const fallbackLabel = tz ? `ZONA ${tz.split("/")[0].toUpperCase()}` : "LOCAL / DESCONOCIDO";
+    updateWatermarkCountry(fallbackLabel, "🌐");
+    return fallbackLabel;
+  } catch (e) {
+    updateWatermarkCountry("DESCONOCIDO", "🌐");
+    return "DESCONOCIDO";
+  }
+}
+
 /**
  * ============================================================================
  * 1. ILUSTRACIONES VECTORIALES (SVGs DETALLADOS DE ANIMATRÓNICOS Y HELPY)
@@ -689,7 +786,6 @@ class SoundEngine {
     this.ambienceNode = osc;
     this.ambienceGain = gain;
 
-    // Estática ambiental dinámica cuando un animatrónico está cerca
     const bufLen = this.ctx.sampleRate * 2;
     const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
     const data = buf.getChannelData(0);
@@ -1005,15 +1101,17 @@ const GAME_CONFIGS = {
 
 /**
  * ============================================================================
- * 4. ESTADO GLOBAL DE RED, VOZ P2P, PING Y PARTIDA
+ * 4. ESTADO GLOBAL DE RED, VOZ P2P, PING, LISTA PÚBLICA MQTT Y PARTIDA
  * ============================================================================
  */
 const appState = {
   mode: 'MENU',
   netMode: 'ONLINE',
   isHost: true,
+  isPublicRoom: true,
   selectedGame: 1,
   playerName: 'Guardia_01',
+  hostCountry: 'DETECTANDO...',
   roomCode: '',
   peer: null,
   connections: [],
@@ -1022,7 +1120,7 @@ const appState = {
   myRole: 0,
   localP2Role: 1,
   botFill: true,
-  players: [], // { peerId, name, role, isBot, pingMs, lastSeen }
+  players: [], // { peerId, name, role, platform, isBot, pingMs, lastSeen }
   sim: null,
   lastPingTime: 0,
   // Estado Radio Voz P2P (WebRTC)
@@ -1038,6 +1136,165 @@ const appState = {
 
 let pingInterval = null;
 const pendingPings = new Map();
+
+// --- Lista Pública Efímera por MQTT (Sin Servidor Propio ni Base de Datos) ---
+const MQTT_BROKER_URL = 'wss://broker.hivemq.com:8884/mqtt';
+const CANAL_SALAS_PUBLICAS = 'anyelo888ra/fnaf-online/lobby-publico-v1';
+let mqttClient = null;
+let mqttAnnounceInterval = null;
+let mqttCleanupInterval = null;
+const publicRoomsMap = {};
+
+function initPublicMqttLobby() {
+  if (typeof mqtt === 'undefined') {
+    const badge = document.getElementById('mqtt-status-badge');
+    if (badge) badge.textContent = 'MQTT NO DISPONIBLE';
+    return;
+  }
+
+  try {
+    mqttClient = mqtt.connect(MQTT_BROKER_URL, {
+      reconnectPeriod: 4000,
+      connectTimeout: 8000,
+      clientId: 'fnaf-lobby-' + Math.random().toString(36).substring(2, 10)
+    });
+
+    mqttClient.on('connect', () => {
+      const badge = document.getElementById('mqtt-status-badge');
+      if (badge) {
+        badge.textContent = 'RADAR ACTIVO (SIN BD)';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded bg-emerald-950/70 border border-emerald-600/60 text-emerald-300 font-bold';
+      }
+      mqttClient.subscribe(CANAL_SALAS_PUBLICAS);
+      publishMyPublicRoomIfHost();
+    });
+
+    mqttClient.on('offline', () => {
+      const badge = document.getElementById('mqtt-status-badge');
+      if (badge) {
+        badge.textContent = 'RECONECTANDO RADAR...';
+        badge.className = 'text-[10px] px-2 py-0.5 rounded bg-amber-950/70 border border-amber-600/60 text-amber-300 font-bold';
+      }
+    });
+
+    mqttClient.on('message', (topic, message) => {
+      if (topic !== CANAL_SALAS_PUBLICAS) return;
+      try {
+        const data = JSON.parse(message.toString());
+        if (!data || !data.codigo) return;
+        if (data.closed) {
+          delete publicRoomsMap[data.codigo];
+          renderPublicRoomsList();
+          return;
+        }
+        publicRoomsMap[data.codigo] = {
+          codigo: String(data.codigo).slice(0, 6).toUpperCase(),
+          host: String(data.host || 'Guardia').slice(0, 16),
+          cap: Number(data.cap) || 1,
+          count: String(data.count || '1/4'),
+          plat: String(data.plat || 'platform not found on the server'),
+          country: String(data.country || 'GLOBAL'),
+          inMatch: Boolean(data.inMatch),
+          lastSeen: Date.now()
+        };
+        renderPublicRoomsList();
+      } catch (e) {}
+    });
+  } catch (e) {}
+
+  if (mqttAnnounceInterval) clearInterval(mqttAnnounceInterval);
+  mqttAnnounceInterval = setInterval(publishMyPublicRoomIfHost, 4000);
+
+  if (mqttCleanupInterval) clearInterval(mqttCleanupInterval);
+  mqttCleanupInterval = setInterval(() => {
+    const now = Date.now();
+    let removed = false;
+    for (const code in publicRoomsMap) {
+      if (now - publicRoomsMap[code].lastSeen > 10500) {
+        delete publicRoomsMap[code];
+        removed = true;
+      }
+    }
+    if (removed || appState.mode === 'MENU') renderPublicRoomsList();
+  }, 4000);
+}
+
+function publishMyPublicRoomIfHost(forceClosed = false) {
+  if (!mqttClient || !mqttClient.connected) return;
+  if (!appState.roomCode) return;
+
+  if (forceClosed || appState.netMode !== 'ONLINE' || !appState.isHost || !appState.isPublicRoom || appState.mode === 'MENU') {
+    if (appState.roomCode) {
+      try {
+        mqttClient.publish(CANAL_SALAS_PUBLICAS, JSON.stringify({ codigo: appState.roomCode, closed: true }));
+      } catch (e) {}
+    }
+    return;
+  }
+
+  const humanCount = appState.players.filter(p => !p.isBot).length;
+  const hostPlayer = appState.players.find(p => p.peerId === appState.myPeerId);
+  const payload = JSON.stringify({
+    codigo: appState.roomCode,
+    host: appState.playerName || 'Host_Guard',
+    cap: appState.selectedGame,
+    count: `${Math.max(1, humanCount)}/4`,
+    plat: (hostPlayer && hostPlayer.platform) || MY_PLATFORM,
+    country: appState.hostCountry || 'GLOBAL',
+    inMatch: appState.mode === 'GAME'
+  });
+  try {
+    mqttClient.publish(CANAL_SALAS_PUBLICAS, payload);
+  } catch (e) {}
+}
+
+window.refreshPublicLobbyBroadcast = function() {
+  publishMyPublicRoomIfHost();
+  renderPublicRoomsList();
+  showToast('Escaneando salas públicas activas...', 'info');
+};
+
+window.joinPublicRoomByCode = function(code) {
+  const input = document.getElementById('input-room-code');
+  if (input) input.value = code;
+  joinOnlineRoom(code);
+};
+
+function renderPublicRoomsList() {
+  const container = document.getElementById('public-rooms-list');
+  if (!container) return;
+
+  const rooms = Object.values(publicRoomsMap).sort((a, b) => b.lastSeen - a.lastSeen);
+  if (!rooms.length) {
+    container.innerHTML = `
+      <div class="col-span-full text-center py-4 text-xs text-gray-500">
+        No hay salas públicas transmitiendo ahora mismo. ¡Crea una sala pública o únete por código!
+      </div>
+    `;
+    return;
+  }
+
+  container.innerHTML = rooms.map(r => {
+    const canJoin = !r.inMatch && r.codigo !== appState.roomCode;
+    return `
+      <div class="bg-[#12121a] border border-gray-800 hover:border-cyan-500/60 rounded-lg p-2.5 flex items-center justify-between gap-2 transition">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-title font-bold text-xs text-red-400">${r.codigo}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-red-950/60 border border-red-700/60 text-red-300 font-bold">FNAF ${r.cap}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-900 border border-gray-700 text-cyan-300">${r.plat}</span>
+          </div>
+          <div class="text-xs text-gray-200 font-bold truncate mt-1">👤 ${r.host} <span class="text-[10px] text-gray-400 font-normal">• 🌍 ${r.country}</span></div>
+          <div class="text-[10px] text-gray-400 mt-0.5">Jugadores: <strong class="text-emerald-400">${r.count}</strong> ${r.inMatch ? '• <span class="text-amber-400">EN PARTIDA</span>' : '• <span class="text-emerald-400">EN LOBBY</span>'}</div>
+        </div>
+        <button ${canJoin ? `onclick="joinPublicRoomByCode('${r.codigo}')"` : 'disabled'}
+          class="px-3 py-2 rounded-lg text-xs font-bold shrink-0 ${canJoin ? 'bg-cyan-600 hover:bg-cyan-500 text-black' : 'bg-gray-800 text-gray-500 cursor-not-allowed'}">
+          ${r.codigo === appState.roomCode ? 'TU SALA' : (r.inMatch ? 'ACTIVA' : 'ENTRAR')}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
 
 function showToast(msg, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -1082,6 +1339,7 @@ function switchScreen(screenName) {
   });
   document.getElementById(`screen-${screenName}`).classList.remove('hidden');
   appState.mode = screenName.toUpperCase();
+  publishMyPublicRoomIfHost(screenName === 'menu');
 }
 
 function generateShortCode() {
@@ -1307,10 +1565,20 @@ function setupIncomingVoiceListener(peerInstance) {
 
 /**
  * ============================================================================
- * 6. RED P2P CON PEERJS + INDICADORES DE RED (PING / LUZ VERDE-ROJA)
+ * 6. RED P2P CON PEERJS + STUN/TURN LIGERO + PING + MARCA DE AGUA DE PAÍS
  * ============================================================================
  */
 const PEER_PREFIX = 'fnaf-io-anyelo-';
+const PEER_CONFIG = {
+  debug: 0,
+  config: {
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:global.stun.twilio.com:3478' }
+    ]
+  }
+};
 
 function startPingMonitor() {
   if (pingInterval) clearInterval(pingInterval);
@@ -1318,8 +1586,6 @@ function startPingMonitor() {
     if (appState.netMode !== 'ONLINE' || !appState.peer) return;
     const now = Date.now();
 
-    // Marcar jugadores sin respuesta como desconectados/caídos si pasan > 7s
-    let changed = false;
     appState.players.forEach(p => {
       if (!p.isBot && p.peerId !== appState.myPeerId && p.lastSeen && (now - p.lastSeen > 7500)) {
         p.pingMs = null;
@@ -1334,7 +1600,6 @@ function startPingMonitor() {
           conn.send({ type: 'PING_REQ', pingId, targetPeerId: conn.peer });
         }
       });
-      // Enviar pings actualizados a clientes
       const pingMap = {};
       appState.players.forEach(p => { pingMap[p.peerId] = p.pingMs; });
       broadcastToClients({ type: 'PING_SYNC', pingMap });
@@ -1368,20 +1633,31 @@ function getPingBadgeHtml(player) {
 function initHostOnline() {
   appState.netMode = 'ONLINE';
   appState.isHost = true;
+  appState.isPublicRoom = document.getElementById('chk-public-room').checked;
   appState.playerName = document.getElementById('input-player-name').value.trim() || 'Host_Guard';
   appState.roomCode = generateShortCode();
   appState.myRole = 0;
 
   showToast('Creando sala P2P sin servidor...', 'info');
   if (appState.peer) appState.peer.destroy();
-  appState.peer = new Peer(PEER_PREFIX + appState.roomCode, { debug: 0 });
+  appState.peer = new Peer(PEER_PREFIX + appState.roomCode, PEER_CONFIG);
   setupIncomingVoiceListener(appState.peer);
 
   appState.peer.on('open', (id) => {
     appState.myPeerId = id;
-    appState.players = [{ peerId: id, name: appState.playerName, role: 0, isBot: false, pingMs: 0, lastSeen: Date.now() }];
+    appState.players = [{
+      peerId: id,
+      name: appState.playerName,
+      role: 0,
+      platform: MY_PLATFORM,
+      isBot: false,
+      pingMs: 0,
+      lastSeen: Date.now()
+    }];
     appState.connections = [];
+    updateWatermarkCountry(appState.hostCountry, "👑");
     enterLobbyUI();
+    publishMyPublicRoomIfHost();
     startPingMonitor();
     showToast(`Sala ${appState.roomCode} creada con éxito`, 'success');
   });
@@ -1401,6 +1677,7 @@ function initHostOnline() {
       appState.players = appState.players.filter(p => p.peerId !== conn.peer);
       broadcastLobbyState();
       renderLobbyRoles();
+      publishMyPublicRoomIfHost();
       showToast('Un jugador perdió la conexión o cerró la pestaña.', 'error');
     });
   });
@@ -1408,8 +1685,8 @@ function initHostOnline() {
   appState.peer.on('error', (err) => showToast('Error P2P: ' + err.type, 'error'));
 }
 
-function joinOnlineRoom() {
-  const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+function joinOnlineRoom(forcedCode = null) {
+  const code = (forcedCode || document.getElementById('input-room-code').value).trim().toUpperCase();
   if (code.length < 4) { showToast('Introduce un código válido.', 'error'); return; }
 
   appState.netMode = 'ONLINE';
@@ -1419,22 +1696,37 @@ function joinOnlineRoom() {
 
   showToast(`Conectando a sala ${code}...`, 'info');
   if (appState.peer) appState.peer.destroy();
-  appState.peer = new Peer({ debug: 0 });
+  appState.peer = new Peer(PEER_CONFIG);
   setupIncomingVoiceListener(appState.peer);
 
+  let connectedFast = false;
   appState.peer.on('open', (id) => {
     appState.myPeerId = id;
-    const conn = appState.peer.connect(PEER_PREFIX + code, { reliable: true });
+    const conn = appState.peer.connect(PEER_PREFIX + code, { reliable: true, serialization: 'json' });
     appState.hostConn = conn;
+
     conn.on('open', () => {
-      conn.send({ type: 'JOIN', peerId: id, name: appState.playerName });
+      connectedFast = true;
+      conn.send({
+        type: 'JOIN',
+        peerId: id,
+        name: appState.playerName,
+        platform: MY_PLATFORM
+      });
       startPingMonitor();
     });
     conn.on('data', (data) => handleClientReceiveData(data));
-    conn.on('close', () => { showToast('Desconectado del Host.', 'error'); switchScreen('menu'); });
+    conn.on('close', () => {
+      if (connectedFast) {
+        showToast('Desconectado del Host.', 'error');
+        switchScreen('menu');
+      }
+    });
   });
 
-  appState.peer.on('error', () => showToast('No se encontró la sala.', 'error'));
+  appState.peer.on('error', () => {
+    if (!connectedFast) showToast('No se encontró la sala o el Host está desconectado.', 'error');
+  });
 }
 
 function handleHostReceiveData(conn, data) {
@@ -1442,10 +1734,19 @@ function handleHostReceiveData(conn, data) {
     const usedRoles = appState.players.map(p => p.role);
     let freeRole = [0, 1, 2, 3].find(r => !usedRoles.includes(r));
     if (freeRole === undefined) freeRole = 1;
-    appState.players.push({ peerId: data.peerId, name: data.name, role: freeRole, isBot: false, pingMs: 45, lastSeen: Date.now() });
+    appState.players.push({
+      peerId: data.peerId,
+      name: data.name,
+      role: freeRole,
+      platform: data.platform || 'platform not found on the server',
+      isBot: false,
+      pingMs: 45,
+      lastSeen: Date.now()
+    });
     broadcastLobbyState();
     renderLobbyRoles();
-    showToast(`${data.name} se unió a la sala.`, 'success');
+    publishMyPublicRoomIfHost();
+    showToast(`${data.name} (${data.platform || 'PC/Móvil'}) se unió.`, 'success');
   } else if (data.type === 'PING_REQ') {
     conn.send({ type: 'PING_ACK', pingId: data.pingId });
   } else if (data.type === 'PING_ACK') {
@@ -1502,6 +1803,7 @@ function handleClientReceiveData(data) {
   } else if (data.type === 'LOBBY_SYNC') {
     appState.selectedGame = data.selectedGame;
     appState.players = data.players;
+    if (data.hostCountry) updateWatermarkCountry(data.hostCountry, "🖥️");
     const me = appState.players.find(p => p.peerId === appState.myPeerId);
     if (me) appState.myRole = me.role;
     if (appState.mode !== 'LOBBY') enterLobbyUI();
@@ -1509,6 +1811,7 @@ function handleClientReceiveData(data) {
   } else if (data.type === 'START_MATCH') {
     appState.selectedGame = data.selectedGame;
     appState.players = data.players;
+    if (data.hostCountry) updateWatermarkCountry(data.hostCountry, "🖥️");
     const me = appState.players.find(p => p.peerId === appState.myPeerId);
     if (me) appState.myRole = me.role;
     appState.sim = data.sim;
@@ -1532,7 +1835,12 @@ function broadcastToClients(payload) {
 }
 
 function broadcastLobbyState() {
-  broadcastToClients({ type: 'LOBBY_SYNC', selectedGame: appState.selectedGame, players: appState.players });
+  broadcastToClients({
+    type: 'LOBBY_SYNC',
+    selectedGame: appState.selectedGame,
+    players: appState.players,
+    hostCountry: appState.hostCountry
+  });
 }
 
 function initLocal2P() {
@@ -1542,8 +1850,8 @@ function initLocal2P() {
   appState.myRole = 0;
   appState.localP2Role = 1;
   appState.players = [
-    { peerId: 'LOCAL_P1', name: 'Jugador 1 (Arriba/Teclado)', role: 0, isBot: false },
-    { peerId: 'LOCAL_P2', name: 'Jugador 2 (Abajo/Táctil)', role: 1, isBot: false }
+    { peerId: 'LOCAL_P1', name: 'Jugador 1 (Arriba/Teclado)', role: 0, platform: MY_PLATFORM, isBot: false },
+    { peerId: 'LOCAL_P2', name: 'Jugador 2 (Abajo/Táctil)', role: 1, platform: 'Móvil', isBot: false }
   ];
   enterLobbyUI();
   showToast('Modo Local 2P activo.', 'success');
@@ -1551,7 +1859,7 @@ function initLocal2P() {
 
 /**
  * ============================================================================
- * 7. LOBBY CON HELPY AVATARS, INDICADORES DE RED Y GUÍA DE ROL
+ * 7. LOBBY CON HELPY AVATARS, PLATAFORMAS, PING Y GUÍA DE ROL
  * ============================================================================
  */
 function enterLobbyUI() {
@@ -1562,17 +1870,20 @@ function enterLobbyUI() {
   document.getElementById('lobby-game-title').textContent = cfg.title;
 
   const badge = document.getElementById('lobby-badge');
+  const visBadge = document.getElementById('lobby-visibility-badge');
   const codeBox = document.getElementById('room-code-box');
   const radioBar = document.getElementById('radio-controls-bar');
   const startBtn = document.getElementById('btn-start-match');
 
   if (appState.netMode === 'LOCAL') {
     badge.textContent = 'MODO LOCAL 2 JUGADORES';
+    visBadge.textContent = 'LOCAL';
     codeBox.classList.add('hidden');
     radioBar.classList.add('hidden');
     startBtn.disabled = false;
   } else {
     badge.textContent = appState.isHost ? 'SALA ONLINE (ERES HOST)' : 'SALA ONLINE (INVITADO)';
+    visBadge.textContent = appState.isPublicRoom ? '📡 PÚBLICA (MQTT)' : '🔒 PRIVADA (CÓDIGO)';
     codeBox.classList.remove('hidden');
     radioBar.classList.remove('hidden');
     document.getElementById('display-room-code').textContent = appState.roomCode;
@@ -1604,8 +1915,13 @@ function renderLobbyRoles() {
     }`;
 
     const netBadge = (appState.netMode === 'ONLINE' && occupant) ? getPingBadgeHtml(occupant) : '';
+    const platText = occupant ? (occupant.platform || 'platform not found on the server') : '';
     const statusHtml = occupant
-      ? `<span class="text-xs font-bold text-emerald-400 truncate">👤 ${occupant.name}</span>${netBadge}`
+      ? `<div class="min-w-0">
+           <div class="text-xs font-bold text-emerald-400 truncate">👤 ${occupant.name}</div>
+           <div class="text-[10px] text-cyan-300 truncate mt-0.5">💻 ${platText}</div>
+         </div>
+         <div class="shrink-0">${netBadge}</div>`
       : `<span class="text-xs text-gray-500">🤖 Libre (Cubierto por IA)</span>`;
 
     let actionBtnHtml = '';
@@ -1704,9 +2020,16 @@ function startMatchAsHost() {
   appState.sim = createInitialSimState(appState.selectedGame);
 
   if (appState.netMode === 'ONLINE') {
-    broadcastToClients({ type: 'START_MATCH', selectedGame: appState.selectedGame, players: appState.players, sim: appState.sim });
+    broadcastToClients({
+      type: 'START_MATCH',
+      selectedGame: appState.selectedGame,
+      players: appState.players,
+      sim: appState.sim,
+      hostCountry: appState.hostCountry
+    });
   }
   startMatchClientUI();
+  publishMyPublicRoomIfHost();
   if (simInterval) clearInterval(simInterval);
   simInterval = setInterval(hostSimulationTick, 100);
 }
@@ -2374,6 +2697,14 @@ function endMatchScreen(isWin, reason, killerKey = 'FREDDY') {
  * ============================================================================
  */
 document.getElementById('menu-helpy-preview').innerHTML = SVG_ASSETS.getHelpySVG('guard');
+document.getElementById('my-platform-badge').textContent = MY_PLATFORM;
+
+detectHostCountry().then((country) => {
+  appState.hostCountry = country;
+  publishMyPublicRoomIfHost();
+});
+
+initPublicMqttLobby();
 
 document.getElementById('btn-toggle-mute').addEventListener('click', (e) => {
   sfx.muted = !sfx.muted;
@@ -2386,16 +2717,19 @@ document.querySelectorAll('.game-btn').forEach(btn => {
     document.querySelectorAll('.game-btn').forEach(b => b.classList.remove('btn-active-red'));
     btn.classList.add('btn-active-red');
     appState.selectedGame = parseInt(btn.dataset.game, 10);
+    publishMyPublicRoomIfHost();
   });
 });
 
 document.getElementById('btn-create-online').addEventListener('click', initHostOnline);
-document.getElementById('btn-join-online').addEventListener('click', joinOnlineRoom);
+document.getElementById('btn-join-online').addEventListener('click', () => joinOnlineRoom());
 document.getElementById('btn-start-local').addEventListener('click', initLocal2P);
 
 document.getElementById('btn-leave-lobby').addEventListener('click', () => {
   if (pingInterval) clearInterval(pingInterval);
+  publishMyPublicRoomIfHost(true);
   if (appState.peer) appState.peer.destroy();
+  appState.roomCode = '';
   switchScreen('menu');
 });
 
@@ -2408,6 +2742,7 @@ document.getElementById('btn-back-lobby').addEventListener('click', () => {
   if (appState.isHost) {
     broadcastToClients({ type: 'BACK_TO_LOBBY' });
     enterLobbyUI();
+    publishMyPublicRoomIfHost();
   } else {
     enterLobbyUI();
   }
@@ -2422,6 +2757,10 @@ document.getElementById('display-room-code').addEventListener('click', () => {
   document.execCommand('copy');
   document.body.removeChild(tempInput);
   showToast(`Código ${code} copiado al portapapeles`, 'success');
+});
+
+window.addEventListener('beforeunload', () => {
+  publishMyPublicRoomIfHost(true);
 });
 
 window.addEventListener('keydown', (e) => {
