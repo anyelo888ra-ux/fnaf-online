@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="./banner-fnaf-online.svg" alt="FNAF ONLINE // P2P & Local Co-Op Banner" width="100%" />
+<img src="./banner.svg" alt="FNAF ONLINE // P2P & Local Co-Op Banner" width="100%" />
 
 # 🐻 FNAF ONLINE // P2P & Local Co-Op
 
