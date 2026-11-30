@@ -115,6 +115,30 @@
   <!-- NOTIFICACIONES -->
   <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
 
+  <!-- MODAL TUTORIAL RÁPIDO POR ROL -->
+  <div id="role-guide-modal" class="hidden fixed inset-0 bg-black/85 z-50 flex items-center justify-center p-4">
+    <div class="max-w-lg w-full bg-[#0e0e14] neon-border rounded-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-gray-800 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div id="guide-helpy-avatar" class="w-10 h-10 shrink-0"></div>
+          <div>
+            <div class="text-[10px] text-amber-400 uppercase tracking-wider">GUÍA TÁCTICA DE PUESTO</div>
+            <h3 id="guide-role-title" class="font-title text-lg font-bold text-white">ROL</h3>
+          </div>
+        </div>
+        <button onclick="closeRoleGuide()" class="px-2.5 py-1 rounded btn-retro text-xs text-gray-300 font-bold">✕</button>
+      </div>
+      <div id="guide-role-body" class="space-y-2.5 text-xs sm:text-sm text-gray-300 leading-relaxed"></div>
+      <div class="bg-black/70 border border-gray-800 rounded-xl p-3 text-xs space-y-1">
+        <div class="text-emerald-400 font-bold">💡 CONSEJO DE COORDINACIÓN</div>
+        <p id="guide-role-tip" class="text-gray-400"></p>
+      </div>
+      <button onclick="closeRoleGuide()" class="w-full py-2.5 rounded-lg bg-red-600 hover:bg-red-500 text-white font-title font-bold text-xs tracking-wider">
+        ENTENDIDO
+      </button>
+    </div>
+  </div>
+
   <!-- ==========================================
        PANTALLA 1: MENÚ PRINCIPAL (.IO LOBBY)
   =========================================== -->
@@ -212,7 +236,7 @@
   </div>
 
   <!-- ==========================================
-       PANTALLA 2: LOBBY DE SALA (CON RADIO VOZ Y HELPY)
+       PANTALLA 2: LOBBY DE SALA (CON RADIO VOZ, PING Y GUÍA)
   =========================================== -->
   <div id="screen-lobby" class="hidden flex-1 flex flex-col items-center justify-center p-4 max-w-4xl mx-auto w-full">
     <div class="w-full bg-[#0e0e14] neon-border rounded-xl p-5 sm:p-6 shadow-2xl space-y-5">
@@ -223,7 +247,11 @@
           <h2 id="lobby-game-title" class="font-title text-2xl sm:text-3xl font-bold text-white mt-1">FNAF 1 - TURNO NOCTURNO</h2>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openRoleGuide()" class="px-3 py-2.5 rounded-lg btn-retro border-cyan-500/60 text-cyan-300 font-bold text-xs flex items-center gap-1.5">
+            <span>❓</span> <span>¿CÓMO JUGAR MI ROL?</span>
+          </button>
+
           <!-- BOTÓN CENTRAL DE LLAMADA DE VOZ (RADIO SATURADA) -->
           <button id="btn-voice-lobby" onclick="toggleVoiceRadio()" class="px-3.5 py-2.5 rounded-lg btn-retro border-amber-500/60 text-amber-300 font-bold text-xs flex items-center gap-2">
             <span>📞</span> <span>LLAMAR A TODOS (RADIO)</span>
@@ -236,10 +264,32 @@
         </div>
       </div>
 
+      <!-- Barra de controles de Radio (PTT / Mute / Volumen) -->
+      <div id="radio-controls-bar" class="bg-black/65 border border-gray-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btn-ptt-mode" onclick="togglePttMode()" class="px-2.5 py-1.5 rounded btn-retro text-gray-200 font-bold">
+            🎙️ MODO: ABIERTO
+          </button>
+          <button id="btn-ptt-hold-lobby"
+            onmousedown="setPttTalking(true)" onmouseup="setPttTalking(false)" onmouseleave="setPttTalking(false)"
+            ontouchstart="event.preventDefault(); setPttTalking(true)" ontouchend="event.preventDefault(); setPttTalking(false)"
+            class="hidden px-3 py-1.5 rounded btn-retro border-amber-400 text-amber-300 font-bold">
+            👇 MANTENER PARA HABLAR (PTT)
+          </button>
+          <button id="btn-mute-incoming" onclick="toggleMuteIncomingRadio()" class="px-2.5 py-1.5 rounded btn-retro text-gray-200 font-bold">
+            👂 ESCUCHAR EQUIPO: ON
+          </button>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-gray-400">VOL RADIO:</span>
+          <input id="radio-volume-slider" type="range" min="0" max="150" value="100" oninput="updateRadioVolume(this.value)" class="w-20 accent-red-500">
+        </div>
+      </div>
+
       <div class="bg-red-950/25 border border-red-900/60 rounded-lg p-3 text-xs text-red-200 flex items-start gap-2.5">
         <span class="text-lg">👁️</span>
         <div>
-          <strong>REGLA ASIMÉTRICA:</strong> Solo el <strong>Rol 1 (Oficina / Espectador)</strong> ve la habitación. Cada guardia tiene su propio <strong>Helpy</strong> equipado según su tarea. Activa la <strong>Radio P2P</strong> para coordinar por voz.
+          <strong>REGLA ASIMÉTRICA:</strong> Solo el <strong>Rol 1 (Oficina / Espectador)</strong> ve la habitación. Cada guardia tiene su propio <strong>Helpy</strong> equipado según su tarea. Activa la <strong>Radio P2P</strong> o usa las <strong>Alertas Rápidas</strong> si no tienes micrófono.
         </div>
       </div>
 
@@ -274,20 +324,34 @@
   =========================================== -->
   <div id="screen-game" class="hidden flex-1 flex flex-col h-screen max-h-screen overflow-hidden bg-black">
     
-    <!-- HUD SUPERIOR CON HELPY DEL JUGADOR Y BOTÓN RADIO -->
+    <!-- HUD SUPERIOR CON HELPY DEL JUGADOR, GUÍA Y BOTÓN RADIO -->
     <header class="bg-[#0b0b10] border-b border-gray-800 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 z-20">
       <div class="flex items-center gap-2">
         <div id="hud-helpy-avatar" class="w-9 h-9 shrink-0"></div>
         <div>
           <span id="hud-game-badge" class="px-1.5 py-0.5 rounded bg-red-900/60 border border-red-600 text-red-300 text-[10px] font-bold">FNAF 1</span>
-          <div id="hud-role-name" class="text-xs sm:text-sm font-bold text-white truncate max-w-[135px] sm:max-w-none leading-tight">ROL: OFICINA</div>
+          <div id="hud-role-name" class="text-xs sm:text-sm font-bold text-white truncate max-w-[125px] sm:max-w-none leading-tight">ROL: OFICINA</div>
         </div>
       </div>
 
-      <!-- BOTÓN CENTRAL RADIO VOZ EN PARTIDA -->
-      <button id="btn-voice-game" onclick="toggleVoiceRadio()" class="px-2.5 py-1.5 rounded-lg btn-retro border-amber-500/70 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center gap-1.5">
-        <span>📞</span> <span class="hidden sm:inline">LLAMAR A TODOS (RADIO)</span><span class="sm:hidden">RADIO</span>
-      </button>
+      <div class="flex items-center gap-1.5">
+        <button onclick="openRoleGuide()" class="px-2 py-1.5 rounded-lg btn-retro border-cyan-500/60 text-cyan-300 font-bold text-[11px]" title="¿Cómo jugar mi rol?">
+          ❓ <span class="hidden md:inline">MI ROL</span>
+        </button>
+
+        <!-- BOTÓN CENTRAL RADIO VOZ EN PARTIDA -->
+        <button id="btn-voice-game" onclick="toggleVoiceRadio()" class="px-2.5 py-1.5 rounded-lg btn-retro border-amber-500/70 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center gap-1.5">
+          <span>📞</span> <span class="hidden sm:inline">LLAMAR A TODOS (RADIO)</span><span class="sm:hidden">RADIO</span>
+        </button>
+
+        <!-- BOTÓN PTT EN PARTIDA -->
+        <button id="btn-ptt-hold-game"
+          onmousedown="setPttTalking(true)" onmouseup="setPttTalking(false)" onmouseleave="setPttTalking(false)"
+          ontouchstart="event.preventDefault(); setPttTalking(true)" ontouchend="event.preventDefault(); setPttTalking(false)"
+          class="hidden px-2.5 py-1.5 rounded-lg btn-retro border-amber-400 text-amber-300 font-bold text-[11px]">
+          🎙️ PTT [T]
+        </button>
+      </div>
 
       <!-- RELOJ Y ENERGÍA -->
       <div class="flex items-center gap-3">
@@ -386,9 +450,7 @@
  * ============================================================================
  */
 const SVG_ASSETS = {
-  // Avatares Helpy personalizados por especialidad
   getHelpySVG(type = 'engineer') {
-    // type: 'engineer' (llave), 'guard' (placa/botón), 'watcher' (cámara/linterna), 'dj' (cascos), 'spectator' (gafas nocturnas)
     let accessory = '';
     if (type === 'engineer') {
       accessory = `
@@ -427,28 +489,22 @@ const SVG_ASSETS = {
 
     return `
       <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
-        <!-- Orejas de oso -->
         <circle cx="24" cy="28" r="11" fill="#f3f4f6" stroke="#d1d5db" stroke-width="2"/>
         <circle cx="24" cy="28" r="6" fill="#f472b6"/>
         <circle cx="76" cy="28" r="11" fill="#f3f4f6" stroke="#d1d5db" stroke-width="2"/>
         <circle cx="76" cy="28" r="6" fill="#f472b6"/>
-        <!-- Cabeza -->
         <ellipse cx="50" cy="52" rx="31" ry="27" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
-        <!-- Mejillas rosas -->
         <circle cx="28" cy="56" r="5" fill="#fb7185" opacity="0.8"/>
         <circle cx="72" cy="56" r="5" fill="#fb7185" opacity="0.8"/>
-        <!-- Hocico -->
         <ellipse cx="50" cy="60" rx="14" ry="10" fill="#fbcfe8"/>
         <ellipse cx="50" cy="55" rx="6" ry="4" fill="#1f2937"/>
         <path d="M43 64 Q50 70 57 64" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linecap="round"/>
-        <!-- Ojos azules brillantes -->
         <circle cx="38" cy="46" r="5.5" fill="#1e3a8a"/>
         <circle cx="38" cy="46" r="3" fill="#38bdf8"/>
         <circle cx="36" cy="44" r="1.5" fill="#ffffff"/>
         <circle cx="62" cy="46" r="5.5" fill="#1e3a8a"/>
         <circle cx="62" cy="46" r="3" fill="#38bdf8"/>
         <circle cx="60" cy="44" r="1.5" fill="#ffffff"/>
-        <!-- Corbatín morado -->
         <polygon points="50,79 40,74 40,84" fill="#9333ea"/>
         <polygon points="50,79 60,74 60,84" fill="#9333ea"/>
         <circle cx="50" cy="79" r="3" fill="#c084fc"/>
@@ -457,7 +513,6 @@ const SVG_ASSETS = {
     `;
   },
 
-  // Animatrónicos detallados en SVG (para canvas y jumpscare)
   getAnimatronicSVG(key) {
     const k = (key || 'FREDDY').toUpperCase();
     if (k.includes('BONNIE') && !k.includes('TOY')) {
@@ -565,7 +620,6 @@ const SVG_ASSETS = {
         <polygon points="38,94 43,108 48,94 53,108 58,94 63,108 68,94 73,108 78,94 82,108" fill="#f8fafc"/>
       </svg>`;
     }
-    // FREDDY POR DEFECTO
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
       <rect x="46" y="10" width="28" height="22" fill="#18181b"/>
       <rect x="38" y="30" width="44" height="6" fill="#18181b"/>
@@ -581,7 +635,6 @@ const SVG_ASSETS = {
   }
 };
 
-// Pre-cachear imágenes SVG para renderizado rápido en Canvas
 const svgImageCache = {};
 function getCachedAnimatronicImg(key) {
   if (!svgImageCache[key]) {
@@ -595,7 +648,7 @@ function getCachedAnimatronicImg(key) {
 
 /**
  * ============================================================================
- * 2. MOTOR DE AUDIO WEB AUDIO API (AMBIENTE + EFECTOS + RADIO SATURADA)
+ * 2. MOTOR DE AUDIO WEB AUDIO API (AMBIENTE + EFECTOS + ESTÁTICA DE PROXIMIDAD)
  * ============================================================================
  */
 class SoundEngine {
@@ -604,6 +657,8 @@ class SoundEngine {
     this.muted = false;
     this.ambienceNode = null;
     this.ambienceGain = null;
+    this.staticNode = null;
+    this.staticGain = null;
   }
 
   init() {
@@ -617,7 +672,6 @@ class SoundEngine {
   startAmbience() {
     if (this.muted || this.ambienceNode) return;
     this.init();
-    // Zumbido eléctrico continuo + ventilador grave de oficina
     const osc = this.ctx.createOscillator();
     const gain = this.ctx.createGain();
     osc.type = 'sawtooth';
@@ -634,12 +688,45 @@ class SoundEngine {
     osc.start();
     this.ambienceNode = osc;
     this.ambienceGain = gain;
+
+    // Estática ambiental dinámica cuando un animatrónico está cerca
+    const bufLen = this.ctx.sampleRate * 2;
+    const buf = this.ctx.createBuffer(1, bufLen, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1800;
+
+    const sGain = this.ctx.createGain();
+    sGain.gain.value = 0.0001;
+
+    noise.connect(bp);
+    bp.connect(sGain);
+    sGain.connect(this.ctx.destination);
+    noise.start();
+    this.staticNode = noise;
+    this.staticGain = sGain;
+  }
+
+  setProximityStatic(intensity = 0) {
+    if (!this.staticGain || !this.ctx || this.muted) return;
+    const clamped = Math.max(0, Math.min(1, intensity));
+    this.staticGain.gain.setTargetAtTime(clamped * 0.055, this.ctx.currentTime, 0.08);
   }
 
   stopAmbience() {
     if (this.ambienceNode) {
       try { this.ambienceNode.stop(); } catch (e) {}
       this.ambienceNode = null;
+    }
+    if (this.staticNode) {
+      try { this.staticNode.stop(); } catch (e) {}
+      this.staticNode = null;
     }
   }
 
@@ -730,7 +817,7 @@ const sfx = new SoundEngine();
 
 /**
  * ============================================================================
- * 3. CONFIGURACIÓN DE ROLES Y HELPY POR CAPÍTULO (FNAF 1 - 4)
+ * 3. CONFIGURACIÓN DE ROLES, TUTORIAL RÁPIDO Y HELPY POR CAPÍTULO
  * ============================================================================
  */
 const GAME_CONFIGS = {
@@ -738,10 +825,46 @@ const GAME_CONFIGS = {
     title: "FNAF 1 - FREDDY FAZBEAR'S PIZZA",
     powerLabel: "BATERÍA",
     roles: [
-      { id: 0, helpy: 'engineer', name: "Oficina y Reparaciones", short: "OFICINA / REP", badge: "👁️ VISIÓN", desc: "ÚNICO que ve la oficina y pasillos. Repara puertas y cámaras cuando se traban." },
-      { id: 1, helpy: 'guard', name: "Puerta Izquierda (L)", short: "PUERTA IZQ", badge: "🙈 CIEGO", desc: "Controla Puerta L y Luz L. Escucha los avisos de Oficina y Cámaras." },
-      { id: 2, helpy: 'guard', name: "Puerta Derecha (R)", short: "PUERTA DER", badge: "🙈 CIEGO", desc: "Controla Puerta R y Luz R. Protege el flanco derecho." },
-      { id: 3, helpy: 'watcher', name: "Monitor de Cámaras", short: "CÁMARAS", badge: "📹 SOLO CAMS", desc: "Ve las cámaras en B/N para rastrear a Bonnie, Chica, Freddy y Foxy." }
+      {
+        id: 0, helpy: 'engineer', name: "Oficina y Reparaciones", short: "OFICINA / REP", badge: "👁️ VISIÓN",
+        desc: "ÚNICO que ve la oficina y pasillos. Repara puertas y cámaras cuando se traban.",
+        guideSteps: [
+          "Observa ambos lados de la oficina: si ves a Bonnie (Izq) o Chica (Der) o escuchas alertas, avisa de inmediato.",
+          "Si una puerta queda trabada por fallo mecánico, pulsa MANTENIMIENTO / REPARAR (o tecla R) hasta llegar al 100%.",
+          "Pide a tus compañeros abrir puertas cuando no haya peligro para ahorrar batería."
+        ],
+        tip: "No dejes ambas puertas cerradas a la vez si no es necesario; consumen batería el doble de rápido."
+      },
+      {
+        id: 1, helpy: 'guard', name: "Puerta Izquierda (L)", short: "PUERTA IZQ", badge: "🙈 CIEGO",
+        desc: "Controla Puerta L y Luz L. Escucha los avisos de Oficina y Cámaras.",
+        guideSteps: [
+          "Usa LUZ IZQ (Q) para revisar si Bonnie está en el umbral o si te avisan por radio/alerta.",
+          "Usa PUERTA IZQ (A) para bloquear a Bonnie y frenar la carrera de Foxy.",
+          "Abre la puerta cuando el pasillo esté despejado para cuidar la energía del equipo."
+        ],
+        tip: "Coordínate con Cámaras: si Foxy está en fase 3, prepárate para cerrar la izquierda."
+      },
+      {
+        id: 2, helpy: 'guard', name: "Puerta Derecha (R)", short: "PUERTA DER", badge: "🙈 CIEGO",
+        desc: "Controla Puerta R y Luz R. Protege el flanco derecho.",
+        guideSteps: [
+          "Usa LUZ DER (E) para comprobar si Chica está en la puerta derecha.",
+          "Usa PUERTA DER (D) cuando Chica llegue o cuando Oficina pida cierre urgente.",
+          "Vuelve a abrir cuando pase el peligro para ahorrar batería."
+        ],
+        tip: "Usa las Alertas Rápidas si no tienes micrófono para avisar que ya cerraste."
+      },
+      {
+        id: 3, helpy: 'watcher', name: "Monitor de Cámaras", short: "CÁMARAS", badge: "📹 SOLO CAMS",
+        desc: "Ve las cámaras en B/N para rastrear a Bonnie, Chica, Freddy y Foxy.",
+        guideSteps: [
+          "Abre el monitor y revisa CAM 1C (Pirate Cove) para vigilar las fases de Foxy.",
+          "Rastrea el avance de Bonnie y Chica por las cámaras y canta su posición por radio o ping.",
+          "Si el monitor falla, pide a Oficina que repare los sistemas."
+        ],
+        tip: "Cantar posiciones cada pocos segundos evita que cierren puertas a ciegas."
+      }
     ],
     cams: ["CAM 1A (Escenario)", "CAM 1B (Comedor)", "CAM 1C (Pirate Cove)", "CAM 2A (Pasillo O.)", "CAM 2B (Esquina O.)", "CAM 4A (Pasillo E.)", "CAM 4B (Esquina E.)"],
     pings: ["¡Cierra Izquierda!", "¡Cierra Derecha!", "¡Foxy corriendo!", "¡Abre puertas (Ahorra)!"]
@@ -750,10 +873,42 @@ const GAME_CONFIGS = {
     title: "FNAF 2 - NUEVA PIZZARÍA",
     powerLabel: "LINTERNA",
     roles: [
-      { id: 0, helpy: 'engineer', name: "Oficina y Mantenimiento", short: "OFICINA / MANT", badge: "👁️ VISIÓN", desc: "ÚNICO que ve el pasillo central y conductos. Reinicia sistemas dañados." },
-      { id: 1, helpy: 'watcher', name: "Luces y Linterna Central", short: "LUCES / FLASH", badge: "🙈 CIEGO", desc: "Flashea el pasillo central (Foxy) y alumbra conductos L/R." },
-      { id: 2, helpy: 'guard', name: "Máscara de Freddy", short: "MÁSCARA", badge: "🙈 CIEGO", desc: "Pone/quita la máscara al equipo. ¡Cuidado con quedarte sin oxígeno!" },
-      { id: 3, helpy: 'dj', name: "Cámaras y Caja Música", short: "CAMS / PUPPET", badge: "📹 SOLO CAMS", desc: "Revisa cámaras y mantén cargada la Caja de Música de Puppet." }
+      {
+        id: 0, helpy: 'engineer', name: "Oficina y Mantenimiento", short: "OFICINA / MANT", badge: "👁️ VISIÓN",
+        desc: "ÚNICO que ve el pasillo central y conductos. Reinicia sistemas dañados.",
+        guideSteps: [
+          "Vigila el pasillo central y ambos conductos: si ves siluetas o escuchas alertas, grita qué defensa usar.",
+          "Usa REINICIAR SENSORES DE OFICINA cuando el equipo necesite estabilizar la consola."
+        ],
+        tip: "En FNAF 2 no hay puertas: la coordinación entre Linterna, Máscara y Caja de Música lo es todo."
+      },
+      {
+        id: 1, helpy: 'watcher', name: "Luces y Linterna Central", short: "LUCES / FLASH", badge: "🙈 CIEGO",
+        desc: "Flashea el pasillo central (Foxy) y alumbra conductos L/R.",
+        guideSteps: [
+          "Pulsa LINTERNA PASILLO CENTRAL (Espacio) para hacer retroceder a Foxy.",
+          "Usa CONDUCTO L y CONDUCTO R para revisar amenazas laterales."
+        ],
+        tip: "No mantengas la linterna del pasillo encendida sin motivo si la energía va baja."
+      },
+      {
+        id: 2, helpy: 'guard', name: "Máscara de Freddy", short: "MÁSCARA", badge: "🙈 CIEGO",
+        desc: "Pone/quita la máscara al equipo. ¡Cuidado con quedarte sin oxígeno!",
+        guideSteps: [
+          "Ponte la máscara (M) cuando entren Toy Bonnie, Toy Chica o animatrónicos por conductos.",
+          "Quítala en cuanto pase el peligro para recuperar el oxígeno."
+        ],
+        tip: "Si el oxígeno llega a 0% por usar mucho la máscara, perderán la partida."
+      },
+      {
+        id: 3, helpy: 'dj', name: "Cámaras y Caja Música", short: "CAMS / PUPPET", badge: "📹 SOLO CAMS",
+        desc: "Revisa cámaras y mantén cargada la Caja de Música de Puppet.",
+        guideSteps: [
+          "Pulsa DAR CUERDA CAJA MÚSICA (W) con frecuencia para que Puppet no salga.",
+          "Alterna con las cámaras para vigilar el local y avisar al grupo."
+        ],
+        tip: "Si la Caja de Música llega a 0%, es jumpscare inmediato."
+      }
     ],
     cams: ["CAM 01 (Fiesta 1)", "CAM 02 (Fiesta 2)", "CAM 05 (Conducto L)", "CAM 06 (Conducto R)", "CAM 08 (Partes/Serv)", "CAM 11 (Prize Corner)", "CAM 12 (Game Area)"],
     pings: ["¡Ponte la Máscara!", "¡Flashea el pasillo!", "¡Carga Caja Música!", "¡Quítate la Máscara!"]
@@ -762,10 +917,42 @@ const GAME_CONFIGS = {
     title: "FNAF 3 - FAZBEAR'S FRIGHT",
     powerLabel: "VENTILACIÓN",
     roles: [
-      { id: 0, helpy: 'guard', name: "Oficina y Ductos", short: "OFICINA / DUCTOS", badge: "👁️ VISIÓN", desc: "ÚNICO que ve el ventanal de oficina. Sella el ducto de emergencia." },
-      { id: 1, helpy: 'dj', name: "Señuelo de Audio", short: "AUDIO LURE", badge: "🙈 CIEGO", desc: "Reproduce sonido en salas para atraer y alejar a Springtrap." },
-      { id: 2, helpy: 'engineer', name: "Panel Reboot Sistemas", short: "REBOOT PANEL", badge: "🙈 CIEGO", desc: "Reinicia Audio, Cámaras y Ventilación cuando ocurren errores." },
-      { id: 3, helpy: 'watcher', name: "Cámaras y Sellado", short: "CÁMARAS", badge: "📹 SOLO CAMS", desc: "Rastrea a Springtrap y cierra compuertas de ventilación en el mapa." }
+      {
+        id: 0, helpy: 'guard', name: "Oficina y Ductos", short: "OFICINA / DUCTOS", badge: "👁️ VISIÓN",
+        desc: "ÚNICO que ve el ventanal de oficina. Sella el ducto de emergencia.",
+        guideSteps: [
+          "Vigila el ventanal: si Springtrap aparece frente a la oficina, sella el ducto (V) de inmediato.",
+          "Avisa por radio o alerta rápida para que atraigan a Springtrap lejos de tu zona."
+        ],
+        tip: "Mantén el ducto cerrado solo cuando haya peligro en la ventana para no perder ritmo."
+      },
+      {
+        id: 1, helpy: 'dj', name: "Señuelo de Audio", short: "AUDIO LURE", badge: "🙈 CIEGO",
+        desc: "Reproduce sonido en salas para atraer y alejar a Springtrap.",
+        guideSteps: [
+          "Usa PLAY AUDIO (A) cuando Cámaras indique dónde está Springtrap para moverlo hacia otra sala.",
+          "Respeta el enfriamiento entre reproducciones y avisa si hay error de audio."
+        ],
+        tip: "Alejar a Springtrap de la oficina a tiempo salva partidas."
+      },
+      {
+        id: 2, helpy: 'engineer', name: "Panel Reboot Sistemas", short: "REBOOT PANEL", badge: "🙈 CIEGO",
+        desc: "Reinicia Audio, Cámaras y Ventilación cuando ocurren errores.",
+        guideSteps: [
+          "Cuando aparezca un error en Audio, Cámaras o Ventilación, pulsa REBOOT ALL SYSTEMS (R) hasta 100%.",
+          "Prioriza el fallo de ventilación si la barra está bajando rápido."
+        ],
+        tip: "Un fallo de ventilación sin reboot prolongado provoca alucinaciones y baja la ventilación."
+      },
+      {
+        id: 3, helpy: 'watcher', name: "Cámaras y Sellado", short: "CÁMARAS", badge: "📹 SOLO CAMS",
+        desc: "Rastrea a Springtrap y cierra compuertas de ventilación en el mapa.",
+        guideSteps: [
+          "Cambia entre cámaras para localizar a Springtrap y avisa en qué cámara está.",
+          "Coordina con el operador de Audio para empujarlo lejos de la oficina."
+        ],
+        tip: "Si el video falla, avisa rápido a Reboot y usa las Alertas Rápidas."
+      }
     ],
     cams: ["CAM 01", "CAM 02", "CAM 03", "CAM 04", "CAM 05", "CAM 07", "CAM 09"],
     pings: ["¡Usa Audio en CAM 09!", "¡Error! Haz Reboot", "¡Springtrap en ventana!", "¡Sella ventilación!"]
@@ -774,10 +961,42 @@ const GAME_CONFIGS = {
     title: "FNAF 4 - PESADILLA EN CASA",
     powerLabel: "CORDURA",
     roles: [
-      { id: 0, helpy: 'spectator', name: "Espectador Habitación", short: "ESPECTADOR", badge: "👁️ VISIÓN", desc: "ÚNICO que mira izquierda, derecha y cama. NO tiene linterna ni puertas: ¡avisa!" },
-      { id: 1, helpy: 'guard', name: "Puertas Izq y Der", short: "PUERTAS L/R", badge: "🙈 CIEGO", desc: "Corre a cerrar Puerta L o R. Escucha pasos y respiración." },
-      { id: 2, helpy: 'engineer', name: "Vigilante de Cama", short: "CAMA", badge: "🙈 CIEGO", desc: "Voltea hacia la cama para espantar a los Freddles antes que invoquen a Freddy." },
-      { id: 3, helpy: 'watcher', name: "Operador de Linterna", short: "LINTERNA", badge: "🙈 CIEGO", desc: "Enciende la linterna. Espanta lejos, pero si está muy cerca en puerta... ¡JUMPSCARE!" }
+      {
+        id: 0, helpy: 'spectator', name: "Espectador Habitación", short: "ESPECTADOR", badge: "👁️ VISIÓN",
+        desc: "ÚNICO que mira izquierda, derecha y cama. NO tiene linterna ni puertas: ¡avisa!",
+        guideSteps: [
+          "Cambia la vista entre IZQUIERDA, DERECHA, CENTRO y CAMA.",
+          "Avisa de inmediato a Puertas o Cama qué amenaza estás viendo."
+        ],
+        tip: "Tu voz o alertas rápidas son los ojos del equipo en FNAF 4."
+      },
+      {
+        id: 1, helpy: 'guard', name: "Puertas Izq y Der", short: "PUERTAS L/R", badge: "🙈 CIEGO",
+        desc: "Corre a cerrar Puerta L o R. Escucha pasos y respiración.",
+        guideSteps: [
+          "Cierra PUERTA L (A) o PUERTA R (D) cuando haya amenaza o respiración en ese lado.",
+          "Abre la puerta cuando esté despejado para evitar ataques."
+        ],
+        tip: "No cierres ambas puertas a la vez; alterna según el aviso del Espectador."
+      },
+      {
+        id: 2, helpy: 'engineer', name: "Vigilante de Cama", short: "CAMA", badge: "🙈 CIEGO",
+        desc: "Voltea hacia la cama para espantar a los Freddles antes que invoquen a Freddy.",
+        guideSteps: [
+          "Pulsa VOLTEAR A VIGILAR LA CAMA (S) cuando Espectador avise de Freddles o suba la amenaza.",
+          "Coordínate con Linterna para dispersarlos antes de que lleguen a 3."
+        ],
+        tip: "Si se acumulan 3 Freddles en la cama, Nightmare Freddy atacará."
+      },
+      {
+        id: 3, helpy: 'watcher', name: "Operador de Linterna", short: "LINTERNA", badge: "🙈 CIEGO",
+        desc: "Enciende la linterna. Espanta lejos, pero si está muy cerca en puerta... ¡JUMPSCARE!",
+        guideSteps: [
+          "Usa ENCENDER / APAGAR LINTERNA (F) para espantar amenazas lejanas y Freddles.",
+          "¡Cuidado! Alumbrar directo a alguien respirando en la puerta abierta provoca jumpscare."
+        ],
+        tip: "Pregunta o escucha si la puerta está cerrada antes de alumbrar de cerca."
+      }
     ],
     cams: [],
     pings: ["¡Cierra Puerta L!", "¡Cierra Puerta R!", "¡Revisa la Cama!", "¡Alumbra ahora!"]
@@ -786,7 +1005,7 @@ const GAME_CONFIGS = {
 
 /**
  * ============================================================================
- * 4. ESTADO GLOBAL DE RED, VOZ P2P Y PARTIDA
+ * 4. ESTADO GLOBAL DE RED, VOZ P2P, PING Y PARTIDA
  * ============================================================================
  */
 const appState = {
@@ -803,14 +1022,22 @@ const appState = {
   myRole: 0,
   localP2Role: 1,
   botFill: true,
-  players: [],
+  players: [], // { peerId, name, role, isBot, pingMs, lastSeen }
   sim: null,
   lastPingTime: 0,
   // Estado Radio Voz P2P (WebRTC)
   voiceActive: false,
   localStream: null,
-  mediaCalls: []
+  mediaCalls: [],
+  pttMode: false,
+  pttTalking: false,
+  incomingMuted: false,
+  radioVolume: 1.0,
+  radioGainNodes: []
 };
+
+let pingInterval = null;
+const pendingPings = new Map();
 
 function showToast(msg, type = 'info') {
   const container = document.getElementById('toast-container');
@@ -828,7 +1055,7 @@ function showToast(msg, type = 'info') {
 }
 
 function animateHelpyReaction() {
-  ['hud-helpy-avatar', 'blind-helpy-big', 'menu-helpy-preview'].forEach(id => {
+  ['hud-helpy-avatar', 'blind-helpy-big', 'menu-helpy-preview', 'guide-helpy-avatar'].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.remove('helpy-react');
@@ -866,7 +1093,29 @@ function generateShortCode() {
 
 /**
  * ============================================================================
- * 5. LLAMADA DE VOZ P2P (WALKIE-TALKIE / RADIO SATURADA CON WEBRTC)
+ * 4B. MODAL DE TUTORIAL RÁPIDO POR ROL
+ * ============================================================================
+ */
+window.openRoleGuide = function() {
+  const cfg = GAME_CONFIGS[appState.selectedGame];
+  const roleObj = cfg.roles[appState.myRole] || cfg.roles[0];
+  document.getElementById('guide-helpy-avatar').innerHTML = SVG_ASSETS.getHelpySVG(roleObj.helpy);
+  document.getElementById('guide-role-title').textContent = `${roleObj.id + 1}. ${roleObj.name.toUpperCase()}`;
+  document.getElementById('guide-role-body').innerHTML = roleObj.guideSteps
+    .map((step, idx) => `<div class="flex gap-2"><span class="text-red-400 font-bold">${idx + 1}.</span><span>${step}</span></div>`)
+    .join('');
+  document.getElementById('guide-role-tip').textContent = roleObj.tip;
+  document.getElementById('role-guide-modal').classList.remove('hidden');
+  animateHelpyReaction();
+};
+
+window.closeRoleGuide = function() {
+  document.getElementById('role-guide-modal').classList.add('hidden');
+};
+
+/**
+ * ============================================================================
+ * 5. LLAMADA DE VOZ P2P (WALKIE-TALKIE / PTT / MUTE / VOLUMEN)
  * ============================================================================
  */
 function makeDistortionCurve(amount = 45) {
@@ -880,10 +1129,49 @@ function makeDistortionCurve(amount = 45) {
   return curve;
 }
 
+function applyMicTrackState() {
+  if (!appState.localStream) return;
+  const enabled = appState.voiceActive && (!appState.pttMode || appState.pttTalking);
+  appState.localStream.getAudioTracks().forEach(track => {
+    track.enabled = enabled;
+  });
+}
+
+window.togglePttMode = function() {
+  appState.pttMode = !appState.pttMode;
+  appState.pttTalking = false;
+  applyMicTrackState();
+  updateVoiceButtonsUI();
+  showToast(appState.pttMode ? 'Modo Push-to-Talk activado (mantén pulsado o tecla T).' : 'Modo radio abierta activado.', 'info');
+};
+
+window.setPttTalking = function(talking) {
+  if (!appState.pttMode || !appState.voiceActive) return;
+  if (appState.pttTalking === talking) return;
+  appState.pttTalking = talking;
+  applyMicTrackState();
+  sfx.radioClick(talking);
+  updateVoiceButtonsUI();
+};
+
+window.toggleMuteIncomingRadio = function() {
+  appState.incomingMuted = !appState.incomingMuted;
+  updateRadioVolume(document.getElementById('radio-volume-slider').value);
+  updateVoiceButtonsUI();
+  showToast(appState.incomingMuted ? 'Audio entrante de radio silenciado.' : 'Audio entrante de radio activado.', 'info');
+};
+
+window.updateRadioVolume = function(sliderVal) {
+  appState.radioVolume = (parseInt(sliderVal, 10) || 0) / 100;
+  const effectiveGain = appState.incomingMuted ? 0 : appState.radioVolume * 1.35;
+  appState.radioGainNodes.forEach(gNode => {
+    try { gNode.gain.setTargetAtTime(effectiveGain, sfx.ctx.currentTime, 0.05); } catch (e) {}
+  });
+};
+
 function attachSaturatedRadioStream(remoteStream, peerId) {
   try {
     sfx.init();
-    // Procesamiento WebAudio para efecto Walkie-Talkie / Radio saturada
     const source = sfx.ctx.createMediaStreamSource(remoteStream);
     const bandpass = sfx.ctx.createBiquadFilter();
     bandpass.type = 'bandpass';
@@ -895,17 +1183,18 @@ function attachSaturatedRadioStream(remoteStream, peerId) {
     shaper.oversample = '2x';
 
     const gain = sfx.ctx.createGain();
-    gain.gain.value = 1.35;
+    gain.gain.value = appState.incomingMuted ? 0 : appState.radioVolume * 1.35;
 
     source.connect(bandpass);
     bandpass.connect(shaper);
     shaper.connect(gain);
     gain.connect(sfx.ctx.destination);
+    appState.radioGainNodes.push(gain);
   } catch (e) {
-    // Fallback audio HTML5 estándar si el navegador restringe MediaStreamSource
     const audioEl = document.createElement('audio');
     audioEl.id = 'audio-' + peerId;
     audioEl.srcObject = remoteStream;
+    audioEl.volume = appState.incomingMuted ? 0 : Math.min(1, appState.radioVolume);
     audioEl.autoplay = true;
     document.getElementById('voice-audio-pool').appendChild(audioEl);
   }
@@ -918,8 +1207,8 @@ window.toggleVoiceRadio = async function() {
   }
 
   if (appState.voiceActive) {
-    // Apagar radio
     appState.voiceActive = false;
+    appState.pttTalking = false;
     if (appState.localStream) {
       appState.localStream.getTracks().forEach(t => t.stop());
       appState.localStream = null;
@@ -932,17 +1221,22 @@ window.toggleVoiceRadio = async function() {
     return;
   }
 
+  if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
+    showToast('El micrófono requiere HTTPS (como GitHub Pages). Usa Alertas Rápidas si no está disponible.', 'error');
+    return;
+  }
+
   try {
     sfx.init();
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: false });
     appState.localStream = stream;
     appState.voiceActive = true;
+    applyMicTrackState();
     sfx.radioClick(true);
     updateVoiceButtonsUI();
     animateHelpyReaction();
-    showToast('📻 Radio abierta: hablando con todo el equipo...', 'success');
+    showToast(appState.pttMode ? '📻 Radio lista en modo PTT (mantén pulsado o tecla T).' : '📻 Radio abierta: hablando con todo el equipo...', 'success');
 
-    // Llamar a todos los peers conectados
     const targetPeers = appState.players
       .filter(p => !p.isBot && p.peerId !== appState.myPeerId)
       .map(p => p.peerId);
@@ -955,7 +1249,7 @@ window.toggleVoiceRadio = async function() {
       }
     });
   } catch (err) {
-    showToast('Permiso de micrófono denegado o requiere HTTPS (GitHub Pages).', 'error');
+    showToast('Micrófono bloqueado o sin permiso. Puedes usar Alertas Rápidas sin problemas.', 'error');
   }
 };
 
@@ -971,6 +1265,32 @@ function updateVoiceButtonsUI() {
       btn.innerHTML = `<span>📞</span> <span>LLAMAR A TODOS (RADIO)</span>`;
     }
   });
+
+  const pttModeBtn = document.getElementById('btn-ptt-mode');
+  if (pttModeBtn) {
+    pttModeBtn.textContent = appState.pttMode ? '🎙️ MODO: PUSH-TO-TALK' : '🎙️ MODO: ABIERTO';
+    if (appState.pttMode) pttModeBtn.classList.add('btn-active-amber');
+    else pttModeBtn.classList.remove('btn-active-amber');
+  }
+
+  ['btn-ptt-hold-lobby', 'btn-ptt-hold-game'].forEach(id => {
+    const holdBtn = document.getElementById(id);
+    if (!holdBtn) return;
+    if (appState.pttMode && appState.voiceActive) {
+      holdBtn.classList.remove('hidden');
+      if (appState.pttTalking) holdBtn.classList.add('btn-active-green');
+      else holdBtn.classList.remove('btn-active-green');
+    } else {
+      holdBtn.classList.add('hidden');
+    }
+  });
+
+  const muteIncBtn = document.getElementById('btn-mute-incoming');
+  if (muteIncBtn) {
+    muteIncBtn.textContent = appState.incomingMuted ? '🔇 ESCUCHAR EQUIPO: OFF' : '👂 ESCUCHAR EQUIPO: ON';
+    if (appState.incomingMuted) muteIncBtn.classList.add('btn-active-red');
+    else muteIncBtn.classList.remove('btn-active-red');
+  }
 }
 
 function setupIncomingVoiceListener(peerInstance) {
@@ -987,10 +1307,63 @@ function setupIncomingVoiceListener(peerInstance) {
 
 /**
  * ============================================================================
- * 6. RED P2P CON PEERJS
+ * 6. RED P2P CON PEERJS + INDICADORES DE RED (PING / LUZ VERDE-ROJA)
  * ============================================================================
  */
 const PEER_PREFIX = 'fnaf-io-anyelo-';
+
+function startPingMonitor() {
+  if (pingInterval) clearInterval(pingInterval);
+  pingInterval = setInterval(() => {
+    if (appState.netMode !== 'ONLINE' || !appState.peer) return;
+    const now = Date.now();
+
+    // Marcar jugadores sin respuesta como desconectados/caídos si pasan > 7s
+    let changed = false;
+    appState.players.forEach(p => {
+      if (!p.isBot && p.peerId !== appState.myPeerId && p.lastSeen && (now - p.lastSeen > 7500)) {
+        p.pingMs = null;
+      }
+    });
+
+    if (appState.isHost) {
+      appState.connections.forEach(conn => {
+        if (conn.open) {
+          const pingId = `${conn.peer}-${now}`;
+          pendingPings.set(pingId, now);
+          conn.send({ type: 'PING_REQ', pingId, targetPeerId: conn.peer });
+        }
+      });
+      // Enviar pings actualizados a clientes
+      const pingMap = {};
+      appState.players.forEach(p => { pingMap[p.peerId] = p.pingMs; });
+      broadcastToClients({ type: 'PING_SYNC', pingMap });
+      if (appState.mode === 'LOBBY') renderLobbyRoles();
+    } else if (appState.hostConn && appState.hostConn.open) {
+      const pingId = `host-${now}`;
+      pendingPings.set(pingId, now);
+      appState.hostConn.send({ type: 'PING_REQ', pingId, fromPeerId: appState.myPeerId });
+    }
+  }, 2500);
+}
+
+function getPingBadgeHtml(player) {
+  if (!player) return '';
+  if (player.peerId === appState.myPeerId) {
+    return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-600/60 text-emerald-300" title="Conexión local activa"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>TÚ</span>`;
+  }
+  const ms = player.pingMs;
+  if (typeof ms !== 'number') {
+    return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-red-950/70 border border-red-600/60 text-red-300" title="Sin señal o desconectado"><span class="w-1.5 h-1.5 rounded-full bg-red-500 animate-ping"></span>SIN RED</span>`;
+  }
+  if (ms < 140) {
+    return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-600/60 text-emerald-300"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>${ms}ms</span>`;
+  }
+  if (ms < 300) {
+    return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-500/60 text-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>${ms}ms</span>`;
+  }
+  return `<span class="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-red-950/70 border border-red-600/60 text-red-300"><span class="w-1.5 h-1.5 rounded-full bg-red-500"></span>${ms}ms</span>`;
+}
 
 function initHostOnline() {
   appState.netMode = 'ONLINE';
@@ -1006,9 +1379,10 @@ function initHostOnline() {
 
   appState.peer.on('open', (id) => {
     appState.myPeerId = id;
-    appState.players = [{ peerId: id, name: appState.playerName, role: 0, isBot: false }];
+    appState.players = [{ peerId: id, name: appState.playerName, role: 0, isBot: false, pingMs: 0, lastSeen: Date.now() }];
     appState.connections = [];
     enterLobbyUI();
+    startPingMonitor();
     showToast(`Sala ${appState.roomCode} creada con éxito`, 'success');
   });
 
@@ -1027,7 +1401,7 @@ function initHostOnline() {
       appState.players = appState.players.filter(p => p.peerId !== conn.peer);
       broadcastLobbyState();
       renderLobbyRoles();
-      showToast('Un jugador se desconectó.', 'error');
+      showToast('Un jugador perdió la conexión o cerró la pestaña.', 'error');
     });
   });
 
@@ -1052,7 +1426,10 @@ function joinOnlineRoom() {
     appState.myPeerId = id;
     const conn = appState.peer.connect(PEER_PREFIX + code, { reliable: true });
     appState.hostConn = conn;
-    conn.on('open', () => conn.send({ type: 'JOIN', peerId: id, name: appState.playerName }));
+    conn.on('open', () => {
+      conn.send({ type: 'JOIN', peerId: id, name: appState.playerName });
+      startPingMonitor();
+    });
     conn.on('data', (data) => handleClientReceiveData(data));
     conn.on('close', () => { showToast('Desconectado del Host.', 'error'); switchScreen('menu'); });
   });
@@ -1065,10 +1442,21 @@ function handleHostReceiveData(conn, data) {
     const usedRoles = appState.players.map(p => p.role);
     let freeRole = [0, 1, 2, 3].find(r => !usedRoles.includes(r));
     if (freeRole === undefined) freeRole = 1;
-    appState.players.push({ peerId: data.peerId, name: data.name, role: freeRole, isBot: false });
+    appState.players.push({ peerId: data.peerId, name: data.name, role: freeRole, isBot: false, pingMs: 45, lastSeen: Date.now() });
     broadcastLobbyState();
     renderLobbyRoles();
     showToast(`${data.name} se unió a la sala.`, 'success');
+  } else if (data.type === 'PING_REQ') {
+    conn.send({ type: 'PING_ACK', pingId: data.pingId });
+  } else if (data.type === 'PING_ACK') {
+    const sentAt = pendingPings.get(data.pingId);
+    if (sentAt) {
+      pendingPings.delete(data.pingId);
+      const rtt = Math.max(1, Date.now() - sentAt);
+      const pl = appState.players.find(p => p.peerId === conn.peer);
+      if (pl) { pl.pingMs = rtt; pl.lastSeen = Date.now(); }
+      if (appState.mode === 'LOBBY') renderLobbyRoles();
+    }
   } else if (data.type === 'SELECT_ROLE') {
     const taken = appState.players.some(p => !p.isBot && p.role === data.role && p.peerId !== data.peerId);
     if (!taken) {
@@ -1089,7 +1477,29 @@ function handleHostReceiveData(conn, data) {
 
 function handleClientReceiveData(data) {
   if (data.type === 'ERROR') { showToast(data.msg, 'error'); switchScreen('menu'); }
-  else if (data.type === 'LOBBY_SYNC') {
+  else if (data.type === 'PING_REQ') {
+    if (appState.hostConn && appState.hostConn.open) {
+      appState.hostConn.send({ type: 'PING_ACK', pingId: data.pingId });
+    }
+  } else if (data.type === 'PING_ACK') {
+    const sentAt = pendingPings.get(data.pingId);
+    if (sentAt) {
+      pendingPings.delete(data.pingId);
+      const rtt = Math.max(1, Date.now() - sentAt);
+      const me = appState.players.find(p => p.peerId === appState.myPeerId);
+      if (me) { me.pingMs = rtt; me.lastSeen = Date.now(); }
+    }
+  } else if (data.type === 'PING_SYNC') {
+    if (data.pingMap) {
+      appState.players.forEach(p => {
+        if (data.pingMap[p.peerId] !== undefined) {
+          p.pingMs = data.pingMap[p.peerId];
+          if (typeof p.pingMs === 'number') p.lastSeen = Date.now();
+        }
+      });
+      if (appState.mode === 'LOBBY') renderLobbyRoles();
+    }
+  } else if (data.type === 'LOBBY_SYNC') {
     appState.selectedGame = data.selectedGame;
     appState.players = data.players;
     const me = appState.players.find(p => p.peerId === appState.myPeerId);
@@ -1141,30 +1551,35 @@ function initLocal2P() {
 
 /**
  * ============================================================================
- * 7. LOBBY CON HELPY AVATARS PERSONALIZADOS
+ * 7. LOBBY CON HELPY AVATARS, INDICADORES DE RED Y GUÍA DE ROL
  * ============================================================================
  */
 function enterLobbyUI() {
   sfx.stopAmbience();
+  sfx.setProximityStatic(0);
   switchScreen('lobby');
   const cfg = GAME_CONFIGS[appState.selectedGame];
   document.getElementById('lobby-game-title').textContent = cfg.title;
 
   const badge = document.getElementById('lobby-badge');
   const codeBox = document.getElementById('room-code-box');
+  const radioBar = document.getElementById('radio-controls-bar');
   const startBtn = document.getElementById('btn-start-match');
 
   if (appState.netMode === 'LOCAL') {
     badge.textContent = 'MODO LOCAL 2 JUGADORES';
     codeBox.classList.add('hidden');
+    radioBar.classList.add('hidden');
     startBtn.disabled = false;
   } else {
     badge.textContent = appState.isHost ? 'SALA ONLINE (ERES HOST)' : 'SALA ONLINE (INVITADO)';
     codeBox.classList.remove('hidden');
+    radioBar.classList.remove('hidden');
     document.getElementById('display-room-code').textContent = appState.roomCode;
     startBtn.disabled = !appState.isHost;
     startBtn.textContent = appState.isHost ? 'INICIAR TURNO (12 AM)' : 'ESPERANDO AL HOST...';
   }
+  updateVoiceButtonsUI();
   renderLobbyRoles();
 }
 
@@ -1188,8 +1603,9 @@ function renderLobbyRoles() {
       (isMine || isP1 || isP2) ? 'bg-red-950/30 border-red-500' : 'bg-black/60 border-gray-800'
     }`;
 
+    const netBadge = (appState.netMode === 'ONLINE' && occupant) ? getPingBadgeHtml(occupant) : '';
     const statusHtml = occupant
-      ? `<span class="text-xs font-bold text-emerald-400">👤 ${occupant.name}</span>`
+      ? `<span class="text-xs font-bold text-emerald-400 truncate">👤 ${occupant.name}</span>${netBadge}`
       : `<span class="text-xs text-gray-500">🤖 Libre (Cubierto por IA)</span>`;
 
     let actionBtnHtml = '';
@@ -1220,7 +1636,7 @@ function renderLobbyRoles() {
         </div>
       </div>
       <div class="mt-2 pt-2 border-t border-gray-800/80">
-        <div class="flex justify-between items-center">${statusHtml}</div>
+        <div class="flex justify-between items-center gap-2">${statusHtml}</div>
         ${actionBtnHtml}
       </div>
     `;
@@ -1313,6 +1729,7 @@ function startMatchClientUI() {
     document.getElementById('hud-role-name').textContent = `ROL: ${myRoleObj.name.toUpperCase()}`;
   }
 
+  updateVoiceButtonsUI();
   configureAsymmetricVisibility();
   buildControlsUI();
   buildQuickPingsUI();
@@ -1639,8 +2056,28 @@ document.getElementById('btn-close-cam').onclick = () => {
  * 11. RENDERIZADO OFICINA 3D EN PERSPECTIVA + ANIMATRÓNICOS SVG
  * ============================================================================
  */
+function computeProximityStatic(s) {
+  if (!s) return 0;
+  let danger = 0;
+  if (s.gameId === 1) {
+    if (s.bonniePos >= 2) danger = Math.max(danger, s.bonniePos === 3 ? 0.95 : 0.45);
+    if (s.chicaPos >= 2) danger = Math.max(danger, s.chicaPos === 3 ? 0.95 : 0.45);
+    if (s.foxyStage >= 2) danger = Math.max(danger, s.foxyStage === 3 ? 1.0 : 0.5);
+  } else if (s.gameId === 2) {
+    if (s.foxyHall >= 2) danger = Math.max(danger, s.foxyHall >= 3 ? 0.95 : 0.5);
+    if (s.toyBonnieVent >= 2 || s.toyChicaVent >= 2) danger = Math.max(danger, 0.7);
+    if (s.musicBox < 25) danger = Math.max(danger, 0.85);
+  } else if (s.gameId === 3) {
+    if (s.springtrapAtWindow || s.springtrapCam <= 1) danger = Math.max(danger, s.springtrapAtWindow ? 1.0 : 0.6);
+  } else if (s.gameId === 4) {
+    if (s.nightmareL >= 2 || s.nightmareR >= 2 || s.freddles >= 2) danger = Math.max(danger, 0.85);
+  }
+  return danger;
+}
+
 function renderLoop() {
   if (appState.mode !== 'GAME') return;
+  sfx.setProximityStatic(computeProximityStatic(appState.sim));
   updateHUDAndButtons();
   renderMainOfficeCanvas();
   if (!document.getElementById('camera-overlay').classList.contains('hidden')) renderCameraCanvas();
@@ -1731,14 +2168,12 @@ function renderMainOfficeCanvas() {
   const s = appState.sim;
   if (!s) return;
 
-  // 1. Fondo y Perspectiva 3D de Oficina (paredes laterales inclinadas + pared trasera)
   const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, w * 0.7);
   bgGrad.addColorStop(0, '#14141d');
   bgGrad.addColorStop(1, '#050508');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, w, h);
 
-  // Líneas de fuga 3D
   ctx.strokeStyle = '#252536';
   ctx.lineWidth = 2;
   ctx.strokeRect(w * 0.2, h * 0.14, w * 0.6, h * 0.62);
@@ -1749,7 +2184,6 @@ function renderMainOfficeCanvas() {
   ctx.moveTo(w, h); ctx.lineTo(w * 0.8, h * 0.76);
   ctx.stroke();
 
-  // Póster "CELEBRATE!" en la pared trasera
   ctx.fillStyle = '#1e1b2e';
   ctx.fillRect(w * 0.26, h * 0.20, w * 0.14, h * 0.22);
   ctx.strokeStyle = '#f59e0b88';
@@ -1759,20 +2193,17 @@ function renderMainOfficeCanvas() {
   ctx.textAlign = 'center';
   ctx.fillText('CELEBRATE!', w * 0.33, h * 0.24);
 
-  // Escritorio 3D
   ctx.fillStyle = '#181824';
   ctx.fillRect(w * 0.22, h * 0.72, w * 0.56, h * 0.28);
   ctx.strokeStyle = '#ff1e3855';
   ctx.strokeRect(w * 0.22, h * 0.72, w * 0.56, h * 0.28);
 
-  // Monitores parpadeantes en el escritorio
   const blink = Math.sin(Date.now() * 0.015) > 0;
   ctx.fillStyle = '#09090d';
   ctx.fillRect(w * 0.27, h * 0.58, 44, 34);
   ctx.fillStyle = blink ? '#064e3b' : '#022c22';
   ctx.fillRect(w * 0.27 + 4, h * 0.58 + 4, 36, 24);
 
-  // Ventilador animado con sombra
   const fanAngle = Date.now() * 0.025;
   ctx.save();
   ctx.translate(w * 0.5, h * 0.67);
@@ -1785,9 +2216,7 @@ function renderMainOfficeCanvas() {
   ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.stroke();
   ctx.restore();
 
-  // 2. Renderizado por Capítulo
   if (s.gameId === 1) {
-    // Puerta Izquierda + Haz de luz volumétrico
     ctx.fillStyle = s.lightL ? 'rgba(250, 204, 21, 0.22)' : '#09090e';
     ctx.fillRect(w * 0.03, h * 0.14, w * 0.14, h * 0.72);
     if (s.lightL && s.bonniePos >= 3) drawSVGAnimatronicOnCanvas(ctx, 'BONNIE', w * 0.10, h * 0.48, 72, 'BONNIE');
@@ -1800,7 +2229,6 @@ function renderMainOfficeCanvas() {
       ctx.fillText('CERRADA', w * 0.10, h * 0.5);
     }
 
-    // Puerta Derecha
     ctx.fillStyle = s.lightR ? 'rgba(250, 204, 21, 0.22)' : '#09090e';
     ctx.fillRect(w * 0.83, h * 0.14, w * 0.14, h * 0.72);
     if (s.lightR && s.chicaPos >= 3) drawSVGAnimatronicOnCanvas(ctx, 'CHICA', w * 0.90, h * 0.48, 72, 'CHICA');
@@ -1862,21 +2290,18 @@ function renderCameraCanvas() {
   ctx.fillStyle = '#070b08';
   ctx.fillRect(0, 0, w, h);
 
-  // Estática CRT
   ctx.fillStyle = 'rgba(255,255,255,0.07)';
   for (let i = 0; i < 200; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 3, 2);
 
-  // Sello REC arriba a la izquierda
   ctx.fillStyle = '#ef4444';
   ctx.beginPath(); ctx.arc(22, 22, 6, 0, Math.PI * 2); ctx.fill();
   ctx.fillStyle = '#e5e7eb'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left';
   ctx.fillText('REC // LIVE FEED', 34, 26);
 
-  // Mini mapa esquemático en esquina inferior derecha
   ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
   ctx.strokeRect(w - 110, h - 75, 95, 60);
   ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
-  ctx.fillRect(w - 72, h - 25, 20, 10); // Oficina
+  ctx.fillRect(w - 72, h - 25, 20, 10);
 
   ctx.fillStyle = '#22c55e';
   ctx.font = 'bold 14px monospace';
@@ -1910,6 +2335,7 @@ function renderCameraCanvas() {
 function endMatchScreen(isWin, reason, killerKey = 'FREDDY') {
   if (simInterval) clearInterval(simInterval);
   if (renderAnimId) cancelAnimationFrame(renderAnimId);
+  sfx.setProximityStatic(0);
 
   switchScreen('gameover');
   const titleEl = document.getElementById('end-title');
@@ -1968,6 +2394,7 @@ document.getElementById('btn-join-online').addEventListener('click', joinOnlineR
 document.getElementById('btn-start-local').addEventListener('click', initLocal2P);
 
 document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  if (pingInterval) clearInterval(pingInterval);
   if (appState.peer) appState.peer.destroy();
   switchScreen('menu');
 });
@@ -1998,8 +2425,13 @@ document.getElementById('display-room-code').addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (appState.mode !== 'GAME' || !appState.sim) return;
   const key = e.key.toLowerCase();
+  if (key === 't' && appState.pttMode && appState.voiceActive && !e.repeat) {
+    setPttTalking(true);
+    return;
+  }
+
+  if (appState.mode !== 'GAME' || !appState.sim) return;
   const g = appState.selectedGame;
   if (g === 1) {
     if (key === 'a') sendPlayerAction(1, 'TOGGLE_DOOR_L');
@@ -2020,6 +2452,12 @@ window.addEventListener('keydown', (e) => {
     if (key === 'd') sendPlayerAction(1, 'HOLD_DOOR_R');
     if (key === 's') sendPlayerAction(2, 'CHECK_BED');
     if (key === 'f') sendPlayerAction(3, 'TOGGLE_FLASHLIGHT');
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  if (e.key.toLowerCase() === 't' && appState.pttMode && appState.voiceActive) {
+    setPttTalking(false);
   }
 });
 </script>
