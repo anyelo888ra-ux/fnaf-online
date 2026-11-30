@@ -1,0 +1,2026 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>FNAF ONLINE // P2P & Local Co-Op</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --neon-red: #ff1e38;
+      --dark-red: #4a040c;
+      --bg-void: #070709;
+      --panel-bg: #101015;
+    }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-void);
+      color: #e5e5e5;
+      font-family: 'Share Tech Mono', monospace;
+      overflow-x: hidden;
+    }
+    .font-title { font-family: 'Orbitron', sans-serif; }
+    .scanlines::before {
+      content: " ";
+      display: block;
+      position: fixed;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.35) 50%),
+                  linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.04));
+      z-index: 60;
+      background-size: 100% 3px, 6px 100%;
+      pointer-events: none;
+    }
+    .neon-border {
+      border: 1px solid var(--neon-red);
+      box-shadow: 0 0 14px rgba(255, 30, 56, 0.28), inset 0 0 8px rgba(255, 30, 56, 0.15);
+    }
+    .neon-text { text-shadow: 0 0 10px rgba(255, 30, 56, 0.85); }
+    .btn-retro {
+      background: linear-gradient(180deg, #1d1d26 0%, #0d0d12 100%);
+      border: 1px solid #3a3a4a;
+      transition: all 0.12s ease;
+    }
+    .btn-retro:hover:not(:disabled) {
+      border-color: var(--neon-red);
+      box-shadow: 0 0 10px rgba(255, 30, 56, 0.4);
+      transform: translateY(-1px);
+    }
+    .btn-retro:active:not(:disabled) { transform: translateY(1px); }
+    .btn-active-red {
+      background: linear-gradient(180deg, #7f0917 0%, #3d030a 100%) !important;
+      border-color: #ff3b52 !important;
+      box-shadow: 0 0 15px rgba(255, 30, 56, 0.6) !important;
+      color: #fff !important;
+    }
+    .btn-active-green {
+      background: linear-gradient(180deg, #0b6e31 0%, #053618 100%) !important;
+      border-color: #22c55e !important;
+      box-shadow: 0 0 15px rgba(34, 197, 94, 0.5) !important;
+      color: #fff !important;
+    }
+    .btn-active-amber {
+      background: linear-gradient(180deg, #854d0e 0%, #422006 100%) !important;
+      border-color: #f59e0b !important;
+      box-shadow: 0 0 15px rgba(245, 158, 11, 0.5) !important;
+      color: #fff !important;
+    }
+    @keyframes pulseFast {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .animate-pulse-fast { animation: pulseFast 0.7s infinite; }
+
+    @keyframes helpyBounce {
+      0% { transform: scale(1) rotate(0deg); }
+      25% { transform: scale(1.22) rotate(-10deg); }
+      50% { transform: scale(1.25) rotate(10deg); }
+      75% { transform: scale(1.15) rotate(-5deg); }
+      100% { transform: scale(1) rotate(0deg); }
+    }
+    .helpy-react { animation: helpyBounce 0.45s ease-out; }
+
+    @keyframes jumpscareShake {
+      0% { transform: translate(0, 0) scale(1); }
+      15% { transform: translate(-18px, 14px) scale(1.25) rotate(-4deg); }
+      30% { transform: translate(20px, -16px) scale(1.38) rotate(5deg); }
+      45% { transform: translate(-15px, -12px) scale(1.42) rotate(-3deg); }
+      60% { transform: translate(16px, 18px) scale(1.35) rotate(4deg); }
+      75% { transform: translate(-12px, 10px) scale(1.45) rotate(-5deg); }
+      100% { transform: translate(0, 0) scale(1.3); }
+    }
+    .jumpscare-active { animation: jumpscareShake 0.14s infinite; }
+
+    @keyframes flashRed {
+      0%, 100% { background-color: rgba(255, 0, 20, 0.12); }
+      50% { background-color: rgba(255, 0, 20, 0.48); }
+    }
+    .jumpscare-strobe { animation: flashRed 0.12s infinite; }
+
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+</head>
+<body class="scanlines min-h-screen flex flex-col">
+
+  <!-- NOTIFICACIONES -->
+  <div id="toast-container" class="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+
+  <!-- ==========================================
+       PANTALLA 1: MENÚ PRINCIPAL (.IO LOBBY)
+  =========================================== -->
+  <div id="screen-menu" class="flex-1 flex flex-col items-center justify-center p-4 max-w-4xl mx-auto w-full">
+    <div class="text-center mb-5">
+      <div class="inline-block px-3 py-1 rounded-full border border-red-800 bg-red-950/40 text-red-400 text-xs mb-2 tracking-widest">
+        P2P SERVERLESS ENGINE // VOICE RADIO + SVG EDITION
+      </div>
+      <h1 class="font-title text-4xl sm:text-6xl font-black text-red-500 neon-text tracking-wider">
+        FNAF ONLINE
+      </h1>
+      <p class="text-gray-400 text-sm sm:text-base mt-1">
+        Multijugador Cooperativo Asimétrico (1 a 4 Jugadores)
+      </p>
+    </div>
+
+    <div class="w-full bg-[#0e0e14] neon-border rounded-xl p-5 sm:p-6 shadow-2xl space-y-5">
+      <!-- Alias + Botón Audio -->
+      <div class="flex flex-col sm:flex-row gap-3 items-center justify-between border-b border-gray-800 pb-4">
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <div id="menu-helpy-preview" class="w-11 h-11 shrink-0"></div>
+          <div>
+            <label class="block text-xs text-gray-400 uppercase tracking-wider">Alias de Guardia:</label>
+            <input id="input-player-name" type="text" maxlength="14" value="Guardia_01"
+              class="w-full sm:w-56 bg-black border border-gray-700 focus:border-red-500 rounded-lg px-3 py-1.5 text-red-400 font-bold outline-none mt-1" />
+          </div>
+        </div>
+        <button id="btn-toggle-mute" class="px-3 py-2 rounded-lg btn-retro text-xs text-gray-300 font-bold">
+          🔊 AUDIO ON
+        </button>
+      </div>
+
+      <!-- Selector de Juego -->
+      <div>
+        <label class="block text-xs text-gray-400 uppercase tracking-wider mb-2">1. Selecciona el Capítulo:</label>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5" id="game-selector">
+          <button data-game="1" class="game-btn btn-retro btn-active-red rounded-lg p-3 text-left">
+            <div class="font-title font-bold text-base">FNAF 1</div>
+            <div class="text-[11px] text-gray-300 leading-tight mt-1">Puertas L/R, Cámaras y Oficina</div>
+          </button>
+          <button data-game="2" class="game-btn btn-retro rounded-lg p-3 text-left">
+            <div class="font-title font-bold text-base">FNAF 2</div>
+            <div class="text-[11px] text-gray-400 leading-tight mt-1">Luces, Máscara, Caja Música y Oficina</div>
+          </button>
+          <button data-game="3" class="game-btn btn-retro rounded-lg p-3 text-left">
+            <div class="font-title font-bold text-base">FNAF 3</div>
+            <div class="text-[11px] text-gray-400 leading-tight mt-1">Audio Springtrap, Reboot, Cams y Oficina</div>
+          </button>
+          <button data-game="4" class="game-btn btn-retro rounded-lg p-3 text-left">
+            <div class="font-title font-bold text-base">FNAF 4</div>
+            <div class="text-[11px] text-gray-400 leading-tight mt-1">Espectador, Puertas, Cama y Linterna</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Modos -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+        <div class="bg-black/60 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-red-400 font-bold text-lg flex items-center gap-2"><span>🌐</span> CREAR SALA ONLINE</div>
+            <p class="text-xs text-gray-400 mt-1">Tu PC/Celu actúa como Host ligero P2P. Invita hasta 3 amigos con código.</p>
+          </div>
+          <button id="btn-create-online" class="mt-4 w-full py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-bold tracking-wider shadow-lg transition">
+            CREAR SALA P2P
+          </button>
+        </div>
+
+        <div class="bg-black/60 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-amber-400 font-bold text-lg flex items-center gap-2"><span>🔗</span> UNIRSE A SALA</div>
+            <p class="text-xs text-gray-400 mt-1">Introduce el código de 5 letras que te pasó el Host.</p>
+            <input id="input-room-code" type="text" maxlength="6" placeholder="CÓDIGO (Ej: X9K2A)"
+              class="mt-3 w-full bg-[#121218] border border-gray-700 focus:border-amber-400 rounded-lg px-3 py-2 text-center uppercase tracking-widest text-amber-300 font-bold outline-none" />
+          </div>
+          <button id="btn-join-online" class="mt-3 w-full py-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-black font-bold tracking-wider shadow-lg transition">
+            CONECTAR
+          </button>
+        </div>
+
+        <div class="bg-black/60 border border-gray-800 rounded-xl p-4 flex flex-col justify-between">
+          <div>
+            <div class="text-emerald-400 font-bold text-lg flex items-center gap-2"><span>📱</span> LOCAL (2 JUGADORES)</div>
+            <p class="text-xs text-gray-400 mt-1">Mismo dispositivo táctil o teclado + ratón. Roles extra cubiertos por IA.</p>
+          </div>
+          <button id="btn-start-local" class="mt-4 w-full py-3 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-black font-bold tracking-wider shadow-lg transition">
+            JUGAR LOCAL 2P
+          </button>
+        </div>
+      </div>
+
+      <div class="text-[11px] text-gray-500 text-center pt-2 border-t border-gray-800/80">
+        Listo para <span class="text-gray-300">anyelo888ra-ux.github.io/fnaf-online/</span> • Radio Voz P2P + Gráficos SVG + Audio Ambiental
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       PANTALLA 2: LOBBY DE SALA (CON RADIO VOZ Y HELPY)
+  =========================================== -->
+  <div id="screen-lobby" class="hidden flex-1 flex flex-col items-center justify-center p-4 max-w-4xl mx-auto w-full">
+    <div class="w-full bg-[#0e0e14] neon-border rounded-xl p-5 sm:p-6 shadow-2xl space-y-5">
+      
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-800 pb-4">
+        <div>
+          <span id="lobby-badge" class="px-2.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-700 text-xs font-bold">SALA ONLINE P2P</span>
+          <h2 id="lobby-game-title" class="font-title text-2xl sm:text-3xl font-bold text-white mt-1">FNAF 1 - TURNO NOCTURNO</h2>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <!-- BOTÓN CENTRAL DE LLAMADA DE VOZ (RADIO SATURADA) -->
+          <button id="btn-voice-lobby" onclick="toggleVoiceRadio()" class="px-3.5 py-2.5 rounded-lg btn-retro border-amber-500/60 text-amber-300 font-bold text-xs flex items-center gap-2">
+            <span>📞</span> <span>LLAMAR A TODOS (RADIO)</span>
+          </button>
+
+          <div id="room-code-box" class="bg-black border border-red-500/60 rounded-lg px-4 py-1.5 text-center">
+            <div class="text-[10px] text-gray-400 uppercase">Código (Copiar)</div>
+            <div id="display-room-code" class="font-title text-xl font-black text-red-400 tracking-widest cursor-pointer">-----</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-red-950/25 border border-red-900/60 rounded-lg p-3 text-xs text-red-200 flex items-start gap-2.5">
+        <span class="text-lg">👁️</span>
+        <div>
+          <strong>REGLA ASIMÉTRICA:</strong> Solo el <strong>Rol 1 (Oficina / Espectador)</strong> ve la habitación. Cada guardia tiene su propio <strong>Helpy</strong> equipado según su tarea. Activa la <strong>Radio P2P</strong> para coordinar por voz.
+        </div>
+      </div>
+
+      <div>
+        <div class="flex justify-between items-center mb-2">
+          <h3 class="text-sm uppercase tracking-wider text-gray-300">Asignación de Roles (Máx 4):</h3>
+          <span id="lobby-player-count" class="text-xs text-gray-400">1 / 4 Conectados</span>
+        </div>
+        <div id="roles-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-gray-800">
+        <button id="btn-leave-lobby" class="px-4 py-2.5 rounded-lg btn-retro text-gray-300 text-sm">
+          ← Salir al Menú
+        </button>
+
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+            <input id="chk-bot-fill" type="checkbox" checked class="accent-red-500 w-4 h-4">
+            Completar roles vacíos con IA
+          </label>
+          <button id="btn-start-match" class="px-6 py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-title font-bold tracking-wider shadow-lg transition disabled:opacity-40">
+            INICIAR TURNO (12 AM)
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       PANTALLA 3: JUEGO ACTIVO
+  =========================================== -->
+  <div id="screen-game" class="hidden flex-1 flex flex-col h-screen max-h-screen overflow-hidden bg-black">
+    
+    <!-- HUD SUPERIOR CON HELPY DEL JUGADOR Y BOTÓN RADIO -->
+    <header class="bg-[#0b0b10] border-b border-gray-800 px-3 py-1.5 flex items-center justify-between gap-2 shrink-0 z-20">
+      <div class="flex items-center gap-2">
+        <div id="hud-helpy-avatar" class="w-9 h-9 shrink-0"></div>
+        <div>
+          <span id="hud-game-badge" class="px-1.5 py-0.5 rounded bg-red-900/60 border border-red-600 text-red-300 text-[10px] font-bold">FNAF 1</span>
+          <div id="hud-role-name" class="text-xs sm:text-sm font-bold text-white truncate max-w-[135px] sm:max-w-none leading-tight">ROL: OFICINA</div>
+        </div>
+      </div>
+
+      <!-- BOTÓN CENTRAL RADIO VOZ EN PARTIDA -->
+      <button id="btn-voice-game" onclick="toggleVoiceRadio()" class="px-2.5 py-1.5 rounded-lg btn-retro border-amber-500/70 text-amber-300 font-bold text-[11px] sm:text-xs flex items-center gap-1.5">
+        <span>📞</span> <span class="hidden sm:inline">LLAMAR A TODOS (RADIO)</span><span class="sm:hidden">RADIO</span>
+      </button>
+
+      <!-- RELOJ Y ENERGÍA -->
+      <div class="flex items-center gap-3">
+        <div class="text-right">
+          <div id="hud-clock" class="font-title text-base sm:text-xl font-black text-white leading-none">12:00 AM</div>
+          <div class="text-[9px] text-gray-400">META: 6 AM</div>
+        </div>
+        <div id="hud-power-box" class="bg-black border border-gray-700 rounded px-2 py-1 text-right">
+          <div id="hud-power-label" class="text-[9px] text-gray-400">BATERÍA</div>
+          <div id="hud-power-val" class="font-bold text-xs sm:text-base text-emerald-400 leading-none">100%</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ÁREA PRINCIPAL -->
+    <main id="game-viewport" class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+      
+      <!-- VIEWPORT OFICINA / CÁMARAS / TERMINAL CIEGA -->
+      <div id="primary-view-container" class="relative flex-1 bg-[#050507] flex items-center justify-center overflow-hidden min-h-[240px]">
+        <canvas id="game-canvas"></canvas>
+
+        <!-- OVERLAY PARA ROLES CIEGOS -->
+        <div id="blind-overlay" class="hidden absolute inset-0 bg-[#07070a]/95 flex flex-col items-center justify-center p-4 text-center z-10">
+          <div id="blind-helpy-big" class="w-20 h-20 mb-2"></div>
+          <div class="font-title text-base sm:text-xl text-red-400 font-bold tracking-wider">SEÑAL DE VIDEO RESTRINGIDA</div>
+          <p id="blind-role-desc" class="text-xs sm:text-sm text-gray-400 max-w-md mt-1">
+            Solo el operador de Oficina puede ver la habitación.
+          </p>
+          <div id="blind-telemetry" class="mt-3 grid grid-cols-2 gap-2 w-full max-w-sm text-xs"></div>
+        </div>
+
+        <!-- OVERLAY MONITOR DE CÁMARAS CRT -->
+        <div id="camera-overlay" class="hidden absolute inset-0 bg-black/95 flex flex-col p-3 z-20">
+          <div class="flex justify-between items-center border-b border-gray-800 pb-2 mb-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+              <span id="cam-title" class="font-bold text-sm text-emerald-400">CAM 1A - ESCENARIO</span>
+            </div>
+            <button id="btn-close-cam" class="px-3 py-1 rounded bg-red-900/80 border border-red-500 text-xs text-white font-bold">
+              CERRAR MONITOR [X]
+            </button>
+          </div>
+          <div class="relative flex-1 border border-gray-700 rounded overflow-hidden">
+            <canvas id="cam-canvas"></canvas>
+          </div>
+          <div id="cam-buttons" class="grid grid-cols-4 sm:grid-cols-7 gap-1.5 mt-2"></div>
+        </div>
+
+        <!-- FEED DE ALERTAS RÁPIDAS -->
+        <div id="comms-feed" class="absolute top-2 left-2 right-2 pointer-events-none flex flex-col items-start gap-1 z-30"></div>
+      </div>
+
+      <!-- PANEL DE CONTROLES -->
+      <aside id="controls-panel" class="w-full lg:w-[420px] bg-[#0c0c12] border-t lg:border-t-0 lg:border-l border-gray-800 p-3 flex flex-col justify-between gap-3 shrink-0 overflow-y-auto max-h-[52vh] lg:max-h-none z-20">
+        <div id="role-controls-container" class="space-y-3"></div>
+
+        <!-- Alertas Rápidas -->
+        <div class="border-t border-gray-800 pt-2">
+          <div class="text-[10px] text-gray-400 uppercase tracking-wider mb-1.5 flex justify-between">
+            <span>📢 Alertas Rápidas al Equipo</span>
+            <span id="ping-status" class="text-emerald-400">RADIO LISTA</span>
+          </div>
+          <div id="quick-pings" class="grid grid-cols-2 gap-1.5"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ==========================================
+       PANTALLA 4: JUMPSCARE SVG ANIMADO / 6:00 AM
+  =========================================== -->
+  <div id="screen-gameover" class="hidden fixed inset-0 bg-black/95 z-50 flex flex-col items-center justify-center p-6 text-center">
+    <!-- Escena de Jumpscare SVG en pantalla completa -->
+    <div id="jumpscare-stage" class="hidden fixed inset-0 flex items-center justify-center pointer-events-none z-0 jumpscare-strobe">
+      <div id="jumpscare-svg-holder" class="w-80 h-80 sm:w-[460px] sm:h-[460px] jumpscare-active"></div>
+    </div>
+
+    <div class="relative z-10 max-w-md w-full bg-[#0e0e14]/90 neon-border rounded-2xl p-6 space-y-4 backdrop-blur-sm">
+      <div id="end-icon" class="text-5xl">💀</div>
+      <h2 id="end-title" class="font-title text-3xl sm:text-4xl font-black text-red-500 neon-text">JUMPSCARE</h2>
+      <p id="end-reason" class="text-sm text-gray-300">Un animatrónico entró en la oficina.</p>
+      <div id="end-stats" class="bg-black/70 border border-gray-800 rounded-lg p-3 text-xs text-gray-400 space-y-1"></div>
+      <button id="btn-back-lobby" class="w-full py-3 rounded-lg bg-red-600 hover:bg-red-500 text-white font-title font-bold tracking-wider">
+        VOLVER A LA SALA
+      </button>
+    </div>
+  </div>
+
+  <!-- Contenedor oculto para streams de audio WebRTC -->
+  <div id="voice-audio-pool" class="hidden"></div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. ILUSTRACIONES VECTORIALES (SVGs DETALLADOS DE ANIMATRÓNICOS Y HELPY)
+ * ============================================================================
+ */
+const SVG_ASSETS = {
+  // Avatares Helpy personalizados por especialidad
+  getHelpySVG(type = 'engineer') {
+    // type: 'engineer' (llave), 'guard' (placa/botón), 'watcher' (cámara/linterna), 'dj' (cascos), 'spectator' (gafas nocturnas)
+    let accessory = '';
+    if (type === 'engineer') {
+      accessory = `
+        <rect x="26" y="10" width="48" height="10" rx="3" fill="#f59e0b"/>
+        <path d="M22 20 H78 L72 12 H28 Z" fill="#d97706"/>
+        <path d="M76 58 L92 42 C96 44 96 50 92 52 L80 64 Z" fill="#9ca3af" stroke="#374151" stroke-width="2"/>
+        <circle cx="91" cy="46" r="4" fill="#1f2937"/>
+      `;
+    } else if (type === 'guard') {
+      accessory = `
+        <path d="M25 22 Q50 8 75 22 L70 28 H30 Z" fill="#1d4ed8"/>
+        <rect x="28" y="26" width="44" height="5" fill="#111827"/>
+        <polygon points="50,74 53,80 60,81 55,85 56,92 50,88 44,92 45,85 40,81 47,80" fill="#facc15"/>
+      `;
+    } else if (type === 'watcher') {
+      accessory = `
+        <rect x="68" y="54" width="24" height="16" rx="3" fill="#10b981" stroke="#064e3b" stroke-width="2"/>
+        <circle cx="80" cy="62" r="5" fill="#111827"/>
+        <circle cx="81" cy="61" r="2" fill="#6ee7b7"/>
+      `;
+    } else if (type === 'dj') {
+      accessory = `
+        <path d="M20 48 C20 20 80 20 80 48" fill="none" stroke="#ef4444" stroke-width="6"/>
+        <rect x="13" y="40" width="10" height="22" rx="4" fill="#dc2626"/>
+        <rect x="77" y="40" width="10" height="22" rx="4" fill="#dc2626"/>
+      `;
+    } else if (type === 'spectator') {
+      accessory = `
+        <rect x="26" y="40" width="20" height="13" rx="3" fill="#064e3b" stroke="#22c55e" stroke-width="2.5"/>
+        <rect x="54" y="40" width="20" height="13" rx="3" fill="#064e3b" stroke="#22c55e" stroke-width="2.5"/>
+        <line x1="46" y1="46" x2="54" y2="46" stroke="#22c55e" stroke-width="3"/>
+        <circle cx="36" cy="46" r="4" fill="#4ade80"/>
+        <circle cx="64" cy="46" r="4" fill="#4ade80"/>
+      `;
+    }
+
+    return `
+      <svg viewBox="0 0 100 100" class="w-full h-full drop-shadow-md">
+        <!-- Orejas de oso -->
+        <circle cx="24" cy="28" r="11" fill="#f3f4f6" stroke="#d1d5db" stroke-width="2"/>
+        <circle cx="24" cy="28" r="6" fill="#f472b6"/>
+        <circle cx="76" cy="28" r="11" fill="#f3f4f6" stroke="#d1d5db" stroke-width="2"/>
+        <circle cx="76" cy="28" r="6" fill="#f472b6"/>
+        <!-- Cabeza -->
+        <ellipse cx="50" cy="52" rx="31" ry="27" fill="#ffffff" stroke="#d1d5db" stroke-width="2"/>
+        <!-- Mejillas rosas -->
+        <circle cx="28" cy="56" r="5" fill="#fb7185" opacity="0.8"/>
+        <circle cx="72" cy="56" r="5" fill="#fb7185" opacity="0.8"/>
+        <!-- Hocico -->
+        <ellipse cx="50" cy="60" rx="14" ry="10" fill="#fbcfe8"/>
+        <ellipse cx="50" cy="55" rx="6" ry="4" fill="#1f2937"/>
+        <path d="M43 64 Q50 70 57 64" fill="none" stroke="#1f2937" stroke-width="2.5" stroke-linecap="round"/>
+        <!-- Ojos azules brillantes -->
+        <circle cx="38" cy="46" r="5.5" fill="#1e3a8a"/>
+        <circle cx="38" cy="46" r="3" fill="#38bdf8"/>
+        <circle cx="36" cy="44" r="1.5" fill="#ffffff"/>
+        <circle cx="62" cy="46" r="5.5" fill="#1e3a8a"/>
+        <circle cx="62" cy="46" r="3" fill="#38bdf8"/>
+        <circle cx="60" cy="44" r="1.5" fill="#ffffff"/>
+        <!-- Corbatín morado -->
+        <polygon points="50,79 40,74 40,84" fill="#9333ea"/>
+        <polygon points="50,79 60,74 60,84" fill="#9333ea"/>
+        <circle cx="50" cy="79" r="3" fill="#c084fc"/>
+        ${accessory}
+      </svg>
+    `;
+  },
+
+  // Animatrónicos detallados en SVG (para canvas y jumpscare)
+  getAnimatronicSVG(key) {
+    const k = (key || 'FREDDY').toUpperCase();
+    if (k.includes('BONNIE') && !k.includes('TOY')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <rect x="34" y="6" width="14" height="36" rx="6" fill="#4f46e5" stroke="#1e1b4b" stroke-width="3"/>
+        <rect x="72" y="6" width="14" height="36" rx="6" fill="#4f46e5" stroke="#1e1b4b" stroke-width="3"/>
+        <ellipse cx="60" cy="78" rx="36" ry="40" fill="#4338ca" stroke="#1e1b4b" stroke-width="3"/>
+        <ellipse cx="60" cy="92" rx="22" ry="16" fill="#818cf8"/>
+        <ellipse cx="60" cy="84" rx="7" ry="4" fill="#111"/>
+        <circle cx="45" cy="68" r="9" fill="#09090b"/><circle cx="45" cy="68" r="4" fill="#ff1e38"/>
+        <circle cx="75" cy="68" r="9" fill="#09090b"/><circle cx="75" cy="68" r="4" fill="#ff1e38"/>
+        <rect x="44" y="102" width="32" height="10" rx="2" fill="#e5e7eb"/>
+        <line x1="52" y1="102" x2="52" y2="112" stroke="#111" stroke-width="2"/>
+        <line x1="60" y1="102" x2="60" y2="112" stroke="#111" stroke-width="2"/>
+        <line x1="68" y1="102" x2="68" y2="112" stroke="#111" stroke-width="2"/>
+        <polygon points="60,122 45,115 45,129" fill="#dc2626"/>
+        <polygon points="60,122 75,115 75,129" fill="#dc2626"/>
+      </svg>`;
+    }
+    if (k.includes('CHICA') && !k.includes('TOY')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <path d="M52 24 L60 8 L68 24" fill="#eab308"/>
+        <circle cx="60" cy="72" r="38" fill="#eab308" stroke="#713f12" stroke-width="3"/>
+        <circle cx="45" cy="62" r="10" fill="#111"/><circle cx="45" cy="62" r="4.5" fill="#d946ef"/>
+        <circle cx="75" cy="62" r="10" fill="#111"/><circle cx="75" cy="62" r="4.5" fill="#d946ef"/>
+        <polygon points="44,80 76,80 60,96" fill="#f97316"/>
+        <polygon points="46,96 74,96 60,108" fill="#ea580c"/>
+        <path d="M26 114 Q60 135 94 114 L88 136 H32 Z" fill="#f8fafc"/>
+        <text x="60" y="128" font-size="9" font-weight="bold" text-anchor="middle" fill="#dc2626">LET'S EAT!</text>
+      </svg>`;
+    }
+    if (k.includes('FOXY')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <polygon points="22,42 36,12 46,38" fill="#b91c1c"/>
+        <polygon points="98,42 84,12 74,38" fill="#b91c1c"/>
+        <path d="M25 68 L42 40 H78 L95 68 L80 105 H40 Z" fill="#dc2626" stroke="#450a0a" stroke-width="3"/>
+        <circle cx="46" cy="64" r="8" fill="#111"/><circle cx="46" cy="64" r="4" fill="#facc15"/>
+        <circle cx="74" cy="64" r="9" fill="#09090b"/>
+        <line x1="62" y1="52" x2="88" y2="62" stroke="#111" stroke-width="3"/>
+        <ellipse cx="60" cy="84" rx="18" ry="11" fill="#fca5a5"/>
+        <circle cx="60" cy="78" r="5" fill="#111"/>
+        <polygon points="46,94 50,104 54,94" fill="#fff"/>
+        <polygon points="66,94 70,104 74,94" fill="#fff"/>
+      </svg>`;
+    }
+    if (k.includes('TOY BONNIE')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <rect x="36" y="6" width="13" height="36" rx="6" fill="#38bdf8"/>
+        <rect x="71" y="6" width="13" height="36" rx="6" fill="#38bdf8"/>
+        <ellipse cx="60" cy="78" rx="35" ry="38" fill="#0ea5e9"/>
+        <circle cx="34" cy="84" r="7" fill="#ef4444"/>
+        <circle cx="86" cy="84" r="7" fill="#ef4444"/>
+        <circle cx="45" cy="66" r="9" fill="#fff"/><circle cx="45" cy="66" r="4.5" fill="#22c55e"/>
+        <circle cx="75" cy="66" r="9" fill="#fff"/><circle cx="75" cy="66" r="4.5" fill="#22c55e"/>
+        <ellipse cx="60" cy="90" rx="18" ry="12" fill="#e0f2fe"/>
+        <rect x="52" y="96" width="16" height="8" fill="#fff"/>
+      </svg>`;
+    }
+    if (k.includes('TOY CHICA')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <circle cx="60" cy="72" r="36" fill="#facc15"/>
+        <circle cx="33" cy="80" r="7" fill="#ec4899"/>
+        <circle cx="87" cy="80" r="7" fill="#ec4899"/>
+        <circle cx="45" cy="62" r="9" fill="#09090b"/><circle cx="45" cy="62" r="3" fill="#fff"/>
+        <circle cx="75" cy="62" r="9" fill="#09090b"/><circle cx="75" cy="62" r="3" fill="#fff"/>
+        <ellipse cx="60" cy="86" rx="14" ry="11" fill="#18181b"/>
+        <rect x="50" y="80" width="20" height="4" fill="#fff"/>
+        <rect x="50" y="90" width="20" height="4" fill="#fff"/>
+      </svg>`;
+    }
+    if (k.includes('PUPPET')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <ellipse cx="60" cy="70" rx="32" ry="44" fill="#f8fafc" stroke="#111" stroke-width="3"/>
+        <circle cx="38" cy="74" r="7" fill="#ef4444"/>
+        <circle cx="82" cy="74" r="7" fill="#ef4444"/>
+        <ellipse cx="46" cy="58" rx="7" ry="9" fill="#09090b"/><circle cx="46" cy="58" r="2.5" fill="#fff"/>
+        <ellipse cx="74" cy="58" rx="7" ry="9" fill="#09090b"/><circle cx="74" cy="58" r="2.5" fill="#fff"/>
+        <path d="M46 68 V90" stroke="#9333ea" stroke-width="4"/>
+        <path d="M74 68 V90" stroke="#9333ea" stroke-width="4"/>
+        <path d="M40 94 Q60 116 80 94 Q60 104 40 94 Z" fill="#111"/>
+      </svg>`;
+    }
+    if (k.includes('SPRINGTRAP')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <rect x="34" y="10" width="13" height="32" rx="4" fill="#4d7c0f"/>
+        <path d="M72 14 L84 18 L80 34 L70 32 Z" fill="#4d7c0f"/>
+        <ellipse cx="60" cy="78" rx="36" ry="40" fill="#65a30d" stroke="#1a2e05" stroke-width="3"/>
+        <path d="M35 55 L50 62 M85 52 L70 60" stroke="#1a2e05" stroke-width="3"/>
+        <circle cx="45" cy="68" r="9" fill="#09090b"/><circle cx="45" cy="68" r="4.5" fill="#fef08a"/>
+        <circle cx="75" cy="68" r="9" fill="#09090b"/><circle cx="75" cy="68" r="4.5" fill="#fef08a"/>
+        <ellipse cx="60" cy="92" rx="22" ry="15" fill="#84cc16"/>
+        <rect x="44" y="96" width="32" height="12" fill="#450a0a"/>
+        <rect x="47" y="96" width="5" height="5" fill="#fef9c3"/>
+        <rect x="57" y="96" width="5" height="5" fill="#fef9c3"/>
+        <rect x="67" y="96" width="5" height="5" fill="#fef9c3"/>
+      </svg>`;
+    }
+    if (k.includes('NIGHTMARE') || k.includes('FREDDLES')) {
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+        <polygon points="24,45 36,14 48,40" fill="#7f1d1d"/>
+        <polygon points="96,45 84,14 72,40" fill="#7f1d1d"/>
+        <ellipse cx="60" cy="78" rx="38" ry="42" fill="#450a0a" stroke="#ef4444" stroke-width="2"/>
+        <circle cx="44" cy="64" r="9" fill="#000"/><circle cx="44" cy="64" r="4" fill="#ff1e38"/>
+        <circle cx="76" cy="64" r="9" fill="#000"/><circle cx="76" cy="64" r="4" fill="#ff1e38"/>
+        <polygon points="38,94 43,108 48,94 53,108 58,94 63,108 68,94 73,108 78,94 82,108" fill="#f8fafc"/>
+      </svg>`;
+    }
+    // FREDDY POR DEFECTO
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 140">
+      <rect x="46" y="10" width="28" height="22" fill="#18181b"/>
+      <rect x="38" y="30" width="44" height="6" fill="#18181b"/>
+      <circle cx="28" cy="44" r="11" fill="#78350f"/>
+      <circle cx="92" cy="44" r="11" fill="#78350f"/>
+      <ellipse cx="60" cy="78" rx="38" ry="40" fill="#78350f" stroke="#291204" stroke-width="3"/>
+      <circle cx="45" cy="66" r="9" fill="#09090b"/><circle cx="45" cy="66" r="4" fill="#38bdf8"/>
+      <circle cx="75" cy="66" r="9" fill="#09090b"/><circle cx="75" cy="66" r="4" fill="#38bdf8"/>
+      <ellipse cx="60" cy="90" rx="22" ry="15" fill="#b45309"/>
+      <ellipse cx="60" cy="82" rx="8" ry="5" fill="#111"/>
+      <rect x="46" y="98" width="28" height="9" fill="#f8fafc"/>
+    </svg>`;
+  }
+};
+
+// Pre-cachear imágenes SVG para renderizado rápido en Canvas
+const svgImageCache = {};
+function getCachedAnimatronicImg(key) {
+  if (!svgImageCache[key]) {
+    const img = new Image();
+    const svgStr = SVG_ASSETS.getAnimatronicSVG(key);
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+    svgImageCache[key] = img;
+  }
+  return svgImageCache[key];
+}
+
+/**
+ * ============================================================================
+ * 2. MOTOR DE AUDIO WEB AUDIO API (AMBIENTE + EFECTOS + RADIO SATURADA)
+ * ============================================================================
+ */
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.ambienceNode = null;
+    this.ambienceGain = null;
+  }
+
+  init() {
+    if (!this.ctx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      this.ctx = new AudioCtx();
+    }
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  startAmbience() {
+    if (this.muted || this.ambienceNode) return;
+    this.init();
+    // Zumbido eléctrico continuo + ventilador grave de oficina
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.value = 58;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 140;
+
+    gain.gain.value = 0.035;
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    this.ambienceNode = osc;
+    this.ambienceGain = gain;
+  }
+
+  stopAmbience() {
+    if (this.ambienceNode) {
+      try { this.ambienceNode.stop(); } catch (e) {}
+      this.ambienceNode = null;
+    }
+  }
+
+  playTone(freq, type, duration, vol = 0.15, slideTo = null) {
+    if (this.muted) return;
+    this.init();
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
+    if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, this.ctx.currentTime + duration);
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+    osc.start();
+    osc.stop(this.ctx.currentTime + duration);
+  }
+
+  playNoise(duration, vol = 0.12, bandpassFreq = 1000) {
+    if (this.muted) return;
+    this.init();
+    const bufferSize = this.ctx.sampleRate * duration;
+    const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = bandpassFreq;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(vol, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+    noise.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+    noise.start();
+  }
+
+  radioClick(on = true) {
+    this.playNoise(0.14, 0.22, 1800);
+    this.playTone(on ? 1200 : 750, 'square', 0.06, 0.12);
+  }
+  doorSlam() {
+    this.playTone(115, 'sawtooth', 0.28, 0.28, 35);
+    this.playNoise(0.22, 0.22, 280);
+  }
+  lightBuzz() { this.playTone(62, 'sawtooth', 0.15, 0.08); }
+  camBlip() {
+    this.playTone(950, 'square', 0.06, 0.08, 1250);
+    this.playNoise(0.08, 0.07, 2600);
+  }
+  musicBoxNote(step) {
+    const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880.00, 783.99];
+    this.playTone(notes[step % notes.length], 'sine', 0.25, 0.13);
+  }
+  audioLure() {
+    this.playTone(440, 'triangle', 0.18, 0.18, 660);
+    setTimeout(() => this.playTone(580, 'triangle', 0.22, 0.18, 880), 180);
+  }
+  breathing() { this.playNoise(0.65, 0.2, 420); }
+  footsteps() {
+    this.playTone(75, 'triangle', 0.12, 0.22, 34);
+    setTimeout(() => this.playTone(68, 'triangle', 0.12, 0.2, 30), 220);
+  }
+  pingAlert() {
+    this.playTone(880, 'sine', 0.09, 0.12);
+    setTimeout(() => this.playTone(1174, 'sine', 0.12, 0.12), 90);
+  }
+  jumpscare() {
+    this.stopAmbience();
+    this.playNoise(1.6, 0.5, 950);
+    this.playTone(155, 'sawtooth', 1.5, 0.4, 42);
+    this.playTone(440, 'square', 1.4, 0.3, 95);
+  }
+  win6AM() {
+    this.stopAmbience();
+    const chime = [523.25, 659.25, 783.99, 1046.5];
+    chime.forEach((f, idx) => setTimeout(() => this.playTone(f, 'sine', 0.55, 0.2), idx * 340));
+  }
+}
+
+const sfx = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 3. CONFIGURACIÓN DE ROLES Y HELPY POR CAPÍTULO (FNAF 1 - 4)
+ * ============================================================================
+ */
+const GAME_CONFIGS = {
+  1: {
+    title: "FNAF 1 - FREDDY FAZBEAR'S PIZZA",
+    powerLabel: "BATERÍA",
+    roles: [
+      { id: 0, helpy: 'engineer', name: "Oficina y Reparaciones", short: "OFICINA / REP", badge: "👁️ VISIÓN", desc: "ÚNICO que ve la oficina y pasillos. Repara puertas y cámaras cuando se traban." },
+      { id: 1, helpy: 'guard', name: "Puerta Izquierda (L)", short: "PUERTA IZQ", badge: "🙈 CIEGO", desc: "Controla Puerta L y Luz L. Escucha los avisos de Oficina y Cámaras." },
+      { id: 2, helpy: 'guard', name: "Puerta Derecha (R)", short: "PUERTA DER", badge: "🙈 CIEGO", desc: "Controla Puerta R y Luz R. Protege el flanco derecho." },
+      { id: 3, helpy: 'watcher', name: "Monitor de Cámaras", short: "CÁMARAS", badge: "📹 SOLO CAMS", desc: "Ve las cámaras en B/N para rastrear a Bonnie, Chica, Freddy y Foxy." }
+    ],
+    cams: ["CAM 1A (Escenario)", "CAM 1B (Comedor)", "CAM 1C (Pirate Cove)", "CAM 2A (Pasillo O.)", "CAM 2B (Esquina O.)", "CAM 4A (Pasillo E.)", "CAM 4B (Esquina E.)"],
+    pings: ["¡Cierra Izquierda!", "¡Cierra Derecha!", "¡Foxy corriendo!", "¡Abre puertas (Ahorra)!"]
+  },
+  2: {
+    title: "FNAF 2 - NUEVA PIZZARÍA",
+    powerLabel: "LINTERNA",
+    roles: [
+      { id: 0, helpy: 'engineer', name: "Oficina y Mantenimiento", short: "OFICINA / MANT", badge: "👁️ VISIÓN", desc: "ÚNICO que ve el pasillo central y conductos. Reinicia sistemas dañados." },
+      { id: 1, helpy: 'watcher', name: "Luces y Linterna Central", short: "LUCES / FLASH", badge: "🙈 CIEGO", desc: "Flashea el pasillo central (Foxy) y alumbra conductos L/R." },
+      { id: 2, helpy: 'guard', name: "Máscara de Freddy", short: "MÁSCARA", badge: "🙈 CIEGO", desc: "Pone/quita la máscara al equipo. ¡Cuidado con quedarte sin oxígeno!" },
+      { id: 3, helpy: 'dj', name: "Cámaras y Caja Música", short: "CAMS / PUPPET", badge: "📹 SOLO CAMS", desc: "Revisa cámaras y mantén cargada la Caja de Música de Puppet." }
+    ],
+    cams: ["CAM 01 (Fiesta 1)", "CAM 02 (Fiesta 2)", "CAM 05 (Conducto L)", "CAM 06 (Conducto R)", "CAM 08 (Partes/Serv)", "CAM 11 (Prize Corner)", "CAM 12 (Game Area)"],
+    pings: ["¡Ponte la Máscara!", "¡Flashea el pasillo!", "¡Carga Caja Música!", "¡Quítate la Máscara!"]
+  },
+  3: {
+    title: "FNAF 3 - FAZBEAR'S FRIGHT",
+    powerLabel: "VENTILACIÓN",
+    roles: [
+      { id: 0, helpy: 'guard', name: "Oficina y Ductos", short: "OFICINA / DUCTOS", badge: "👁️ VISIÓN", desc: "ÚNICO que ve el ventanal de oficina. Sella el ducto de emergencia." },
+      { id: 1, helpy: 'dj', name: "Señuelo de Audio", short: "AUDIO LURE", badge: "🙈 CIEGO", desc: "Reproduce sonido en salas para atraer y alejar a Springtrap." },
+      { id: 2, helpy: 'engineer', name: "Panel Reboot Sistemas", short: "REBOOT PANEL", badge: "🙈 CIEGO", desc: "Reinicia Audio, Cámaras y Ventilación cuando ocurren errores." },
+      { id: 3, helpy: 'watcher', name: "Cámaras y Sellado", short: "CÁMARAS", badge: "📹 SOLO CAMS", desc: "Rastrea a Springtrap y cierra compuertas de ventilación en el mapa." }
+    ],
+    cams: ["CAM 01", "CAM 02", "CAM 03", "CAM 04", "CAM 05", "CAM 07", "CAM 09"],
+    pings: ["¡Usa Audio en CAM 09!", "¡Error! Haz Reboot", "¡Springtrap en ventana!", "¡Sella ventilación!"]
+  },
+  4: {
+    title: "FNAF 4 - PESADILLA EN CASA",
+    powerLabel: "CORDURA",
+    roles: [
+      { id: 0, helpy: 'spectator', name: "Espectador Habitación", short: "ESPECTADOR", badge: "👁️ VISIÓN", desc: "ÚNICO que mira izquierda, derecha y cama. NO tiene linterna ni puertas: ¡avisa!" },
+      { id: 1, helpy: 'guard', name: "Puertas Izq y Der", short: "PUERTAS L/R", badge: "🙈 CIEGO", desc: "Corre a cerrar Puerta L o R. Escucha pasos y respiración." },
+      { id: 2, helpy: 'engineer', name: "Vigilante de Cama", short: "CAMA", badge: "🙈 CIEGO", desc: "Voltea hacia la cama para espantar a los Freddles antes que invoquen a Freddy." },
+      { id: 3, helpy: 'watcher', name: "Operador de Linterna", short: "LINTERNA", badge: "🙈 CIEGO", desc: "Enciende la linterna. Espanta lejos, pero si está muy cerca en puerta... ¡JUMPSCARE!" }
+    ],
+    cams: [],
+    pings: ["¡Cierra Puerta L!", "¡Cierra Puerta R!", "¡Revisa la Cama!", "¡Alumbra ahora!"]
+  }
+};
+
+/**
+ * ============================================================================
+ * 4. ESTADO GLOBAL DE RED, VOZ P2P Y PARTIDA
+ * ============================================================================
+ */
+const appState = {
+  mode: 'MENU',
+  netMode: 'ONLINE',
+  isHost: true,
+  selectedGame: 1,
+  playerName: 'Guardia_01',
+  roomCode: '',
+  peer: null,
+  connections: [],
+  hostConn: null,
+  myPeerId: 'LOCAL_P1',
+  myRole: 0,
+  localP2Role: 1,
+  botFill: true,
+  players: [],
+  sim: null,
+  lastPingTime: 0,
+  // Estado Radio Voz P2P (WebRTC)
+  voiceActive: false,
+  localStream: null,
+  mediaCalls: []
+};
+
+function showToast(msg, type = 'info') {
+  const container = document.getElementById('toast-container');
+  const el = document.createElement('div');
+  const colors = {
+    info: 'bg-gray-900/95 border-gray-600 text-white',
+    error: 'bg-red-950/95 border-red-500 text-red-200',
+    success: 'bg-emerald-950/95 border-emerald-500 text-emerald-200',
+    ping: 'bg-amber-950/95 border-amber-400 text-amber-200 font-bold'
+  };
+  el.className = `px-4 py-2 rounded-lg border text-xs sm:text-sm shadow-lg text-center transition-all ${colors[type] || colors.info}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3000);
+}
+
+function animateHelpyReaction() {
+  ['hud-helpy-avatar', 'blind-helpy-big', 'menu-helpy-preview'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.remove('helpy-react');
+      void el.offsetWidth;
+      el.classList.add('helpy-react');
+    }
+  });
+}
+
+function addCommsMessage(sender, roleShort, text) {
+  const feed = document.getElementById('comms-feed');
+  const badge = document.createElement('div');
+  badge.className = 'bg-black/85 border border-amber-500/80 text-amber-300 px-3 py-1 rounded text-xs sm:text-sm shadow-md animate-bounce';
+  badge.innerHTML = `<span class="text-red-400 font-bold">[${roleShort}] ${sender}:</span> ${text}`;
+  feed.appendChild(badge);
+  sfx.pingAlert();
+  animateHelpyReaction();
+  setTimeout(() => badge.remove(), 3800);
+}
+
+function switchScreen(screenName) {
+  ['menu', 'lobby', 'game', 'gameover'].forEach(s => {
+    document.getElementById(`screen-${s}`).classList.add('hidden');
+  });
+  document.getElementById(`screen-${screenName}`).classList.remove('hidden');
+  appState.mode = screenName.toUpperCase();
+}
+
+function generateShortCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+/**
+ * ============================================================================
+ * 5. LLAMADA DE VOZ P2P (WALKIE-TALKIE / RADIO SATURADA CON WEBRTC)
+ * ============================================================================
+ */
+function makeDistortionCurve(amount = 45) {
+  const n_samples = 44100;
+  const curve = new Float32Array(n_samples);
+  const deg = Math.PI / 180;
+  for (let i = 0; i < n_samples; ++i) {
+    const x = i * 2 / n_samples - 1;
+    curve[i] = (3 + amount) * x * 20 * deg / (Math.PI + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+function attachSaturatedRadioStream(remoteStream, peerId) {
+  try {
+    sfx.init();
+    // Procesamiento WebAudio para efecto Walkie-Talkie / Radio saturada
+    const source = sfx.ctx.createMediaStreamSource(remoteStream);
+    const bandpass = sfx.ctx.createBiquadFilter();
+    bandpass.type = 'bandpass';
+    bandpass.frequency.value = 1450;
+    bandpass.Q.value = 1.4;
+
+    const shaper = sfx.ctx.createWaveShaper();
+    shaper.curve = makeDistortionCurve(38);
+    shaper.oversample = '2x';
+
+    const gain = sfx.ctx.createGain();
+    gain.gain.value = 1.35;
+
+    source.connect(bandpass);
+    bandpass.connect(shaper);
+    shaper.connect(gain);
+    gain.connect(sfx.ctx.destination);
+  } catch (e) {
+    // Fallback audio HTML5 estándar si el navegador restringe MediaStreamSource
+    const audioEl = document.createElement('audio');
+    audioEl.id = 'audio-' + peerId;
+    audioEl.srcObject = remoteStream;
+    audioEl.autoplay = true;
+    document.getElementById('voice-audio-pool').appendChild(audioEl);
+  }
+}
+
+window.toggleVoiceRadio = async function() {
+  if (appState.netMode !== 'ONLINE' || !appState.peer) {
+    showToast('La radio de voz funciona en salas Online P2P.', 'info');
+    return;
+  }
+
+  if (appState.voiceActive) {
+    // Apagar radio
+    appState.voiceActive = false;
+    if (appState.localStream) {
+      appState.localStream.getTracks().forEach(t => t.stop());
+      appState.localStream = null;
+    }
+    appState.mediaCalls.forEach(c => c.close());
+    appState.mediaCalls = [];
+    sfx.radioClick(false);
+    updateVoiceButtonsUI();
+    showToast('Radio de voz desconectada.', 'info');
+    return;
+  }
+
+  try {
+    sfx.init();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    appState.localStream = stream;
+    appState.voiceActive = true;
+    sfx.radioClick(true);
+    updateVoiceButtonsUI();
+    animateHelpyReaction();
+    showToast('📻 Radio abierta: hablando con todo el equipo...', 'success');
+
+    // Llamar a todos los peers conectados
+    const targetPeers = appState.players
+      .filter(p => !p.isBot && p.peerId !== appState.myPeerId)
+      .map(p => p.peerId);
+
+    targetPeers.forEach(pid => {
+      const call = appState.peer.call(pid, stream);
+      if (call) {
+        call.on('stream', (remStream) => attachSaturatedRadioStream(remStream, pid));
+        appState.mediaCalls.push(call);
+      }
+    });
+  } catch (err) {
+    showToast('Permiso de micrófono denegado o requiere HTTPS (GitHub Pages).', 'error');
+  }
+};
+
+function updateVoiceButtonsUI() {
+  ['btn-voice-lobby', 'btn-voice-game'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (appState.voiceActive) {
+      btn.classList.add('btn-active-green', 'animate-pulse');
+      btn.innerHTML = `<span>🎙️</span> <span>RADIO EN VIVO (COLGAR)</span>`;
+    } else {
+      btn.classList.remove('btn-active-green', 'animate-pulse');
+      btn.innerHTML = `<span>📞</span> <span>LLAMAR A TODOS (RADIO)</span>`;
+    }
+  });
+}
+
+function setupIncomingVoiceListener(peerInstance) {
+  peerInstance.on('call', (call) => {
+    sfx.radioClick(true);
+    showToast('📻 Llamada de radio entrante del equipo...', 'ping');
+    call.answer(appState.localStream || undefined);
+    call.on('stream', (remoteStream) => {
+      attachSaturatedRadioStream(remoteStream, call.peer);
+    });
+    appState.mediaCalls.push(call);
+  });
+}
+
+/**
+ * ============================================================================
+ * 6. RED P2P CON PEERJS
+ * ============================================================================
+ */
+const PEER_PREFIX = 'fnaf-io-anyelo-';
+
+function initHostOnline() {
+  appState.netMode = 'ONLINE';
+  appState.isHost = true;
+  appState.playerName = document.getElementById('input-player-name').value.trim() || 'Host_Guard';
+  appState.roomCode = generateShortCode();
+  appState.myRole = 0;
+
+  showToast('Creando sala P2P sin servidor...', 'info');
+  if (appState.peer) appState.peer.destroy();
+  appState.peer = new Peer(PEER_PREFIX + appState.roomCode, { debug: 0 });
+  setupIncomingVoiceListener(appState.peer);
+
+  appState.peer.on('open', (id) => {
+    appState.myPeerId = id;
+    appState.players = [{ peerId: id, name: appState.playerName, role: 0, isBot: false }];
+    appState.connections = [];
+    enterLobbyUI();
+    showToast(`Sala ${appState.roomCode} creada con éxito`, 'success');
+  });
+
+  appState.peer.on('connection', (conn) => {
+    if (appState.players.filter(p => !p.isBot).length >= 4) {
+      conn.on('open', () => {
+        conn.send({ type: 'ERROR', msg: 'La sala está llena (4/4).' });
+        setTimeout(() => conn.close(), 500);
+      });
+      return;
+    }
+    conn.on('open', () => appState.connections.push(conn));
+    conn.on('data', (data) => handleHostReceiveData(conn, data));
+    conn.on('close', () => {
+      appState.connections = appState.connections.filter(c => c.peer !== conn.peer);
+      appState.players = appState.players.filter(p => p.peerId !== conn.peer);
+      broadcastLobbyState();
+      renderLobbyRoles();
+      showToast('Un jugador se desconectó.', 'error');
+    });
+  });
+
+  appState.peer.on('error', (err) => showToast('Error P2P: ' + err.type, 'error'));
+}
+
+function joinOnlineRoom() {
+  const code = document.getElementById('input-room-code').value.trim().toUpperCase();
+  if (code.length < 4) { showToast('Introduce un código válido.', 'error'); return; }
+
+  appState.netMode = 'ONLINE';
+  appState.isHost = false;
+  appState.roomCode = code;
+  appState.playerName = document.getElementById('input-player-name').value.trim() || 'Guardia_Guest';
+
+  showToast(`Conectando a sala ${code}...`, 'info');
+  if (appState.peer) appState.peer.destroy();
+  appState.peer = new Peer({ debug: 0 });
+  setupIncomingVoiceListener(appState.peer);
+
+  appState.peer.on('open', (id) => {
+    appState.myPeerId = id;
+    const conn = appState.peer.connect(PEER_PREFIX + code, { reliable: true });
+    appState.hostConn = conn;
+    conn.on('open', () => conn.send({ type: 'JOIN', peerId: id, name: appState.playerName }));
+    conn.on('data', (data) => handleClientReceiveData(data));
+    conn.on('close', () => { showToast('Desconectado del Host.', 'error'); switchScreen('menu'); });
+  });
+
+  appState.peer.on('error', () => showToast('No se encontró la sala.', 'error'));
+}
+
+function handleHostReceiveData(conn, data) {
+  if (data.type === 'JOIN') {
+    const usedRoles = appState.players.map(p => p.role);
+    let freeRole = [0, 1, 2, 3].find(r => !usedRoles.includes(r));
+    if (freeRole === undefined) freeRole = 1;
+    appState.players.push({ peerId: data.peerId, name: data.name, role: freeRole, isBot: false });
+    broadcastLobbyState();
+    renderLobbyRoles();
+    showToast(`${data.name} se unió a la sala.`, 'success');
+  } else if (data.type === 'SELECT_ROLE') {
+    const taken = appState.players.some(p => !p.isBot && p.role === data.role && p.peerId !== data.peerId);
+    if (!taken) {
+      const player = appState.players.find(p => p.peerId === data.peerId);
+      if (player) player.role = data.role;
+      broadcastLobbyState();
+      renderLobbyRoles();
+    }
+  } else if (data.type === 'ACTION') {
+    applyPlayerAction(data.role, data.action, data.payload);
+  } else if (data.type === 'PING') {
+    const p = appState.players.find(pl => pl.peerId === data.peerId);
+    const rShort = GAME_CONFIGS[appState.selectedGame].roles[data.role].short;
+    addCommsMessage(p ? p.name : 'Equipo', rShort, data.text);
+    broadcastToClients({ type: 'PING', name: p ? p.name : 'Equipo', role: data.role, text: data.text });
+  }
+}
+
+function handleClientReceiveData(data) {
+  if (data.type === 'ERROR') { showToast(data.msg, 'error'); switchScreen('menu'); }
+  else if (data.type === 'LOBBY_SYNC') {
+    appState.selectedGame = data.selectedGame;
+    appState.players = data.players;
+    const me = appState.players.find(p => p.peerId === appState.myPeerId);
+    if (me) appState.myRole = me.role;
+    if (appState.mode !== 'LOBBY') enterLobbyUI();
+    renderLobbyRoles();
+  } else if (data.type === 'START_MATCH') {
+    appState.selectedGame = data.selectedGame;
+    appState.players = data.players;
+    const me = appState.players.find(p => p.peerId === appState.myPeerId);
+    if (me) appState.myRole = me.role;
+    appState.sim = data.sim;
+    startMatchClientUI();
+  } else if (data.type === 'STATE_SYNC') {
+    appState.sim = data.sim;
+    if (data.sim.status === 'WIN' || data.sim.status === 'LOSE') {
+      endMatchScreen(data.sim.status === 'WIN', data.sim.endReason, data.sim.killer);
+    }
+  } else if (data.type === 'PING') {
+    const rShort = GAME_CONFIGS[appState.selectedGame].roles[data.role].short;
+    addCommsMessage(data.name, rShort, data.text);
+  } else if (data.type === 'BACK_TO_LOBBY') {
+    enterLobbyUI();
+  }
+}
+
+function broadcastToClients(payload) {
+  if (appState.netMode !== 'ONLINE' || !appState.isHost) return;
+  appState.connections.forEach(c => { if (c.open) c.send(payload); });
+}
+
+function broadcastLobbyState() {
+  broadcastToClients({ type: 'LOBBY_SYNC', selectedGame: appState.selectedGame, players: appState.players });
+}
+
+function initLocal2P() {
+  appState.netMode = 'LOCAL';
+  appState.isHost = true;
+  appState.myPeerId = 'LOCAL_P1';
+  appState.myRole = 0;
+  appState.localP2Role = 1;
+  appState.players = [
+    { peerId: 'LOCAL_P1', name: 'Jugador 1 (Arriba/Teclado)', role: 0, isBot: false },
+    { peerId: 'LOCAL_P2', name: 'Jugador 2 (Abajo/Táctil)', role: 1, isBot: false }
+  ];
+  enterLobbyUI();
+  showToast('Modo Local 2P activo.', 'success');
+}
+
+/**
+ * ============================================================================
+ * 7. LOBBY CON HELPY AVATARS PERSONALIZADOS
+ * ============================================================================
+ */
+function enterLobbyUI() {
+  sfx.stopAmbience();
+  switchScreen('lobby');
+  const cfg = GAME_CONFIGS[appState.selectedGame];
+  document.getElementById('lobby-game-title').textContent = cfg.title;
+
+  const badge = document.getElementById('lobby-badge');
+  const codeBox = document.getElementById('room-code-box');
+  const startBtn = document.getElementById('btn-start-match');
+
+  if (appState.netMode === 'LOCAL') {
+    badge.textContent = 'MODO LOCAL 2 JUGADORES';
+    codeBox.classList.add('hidden');
+    startBtn.disabled = false;
+  } else {
+    badge.textContent = appState.isHost ? 'SALA ONLINE (ERES HOST)' : 'SALA ONLINE (INVITADO)';
+    codeBox.classList.remove('hidden');
+    document.getElementById('display-room-code').textContent = appState.roomCode;
+    startBtn.disabled = !appState.isHost;
+    startBtn.textContent = appState.isHost ? 'INICIAR TURNO (12 AM)' : 'ESPERANDO AL HOST...';
+  }
+  renderLobbyRoles();
+}
+
+function renderLobbyRoles() {
+  const cfg = GAME_CONFIGS[appState.selectedGame];
+  const grid = document.getElementById('roles-grid');
+  grid.innerHTML = '';
+
+  const humanPlayers = appState.players.filter(p => !p.isBot);
+  document.getElementById('lobby-player-count').textContent =
+    appState.netMode === 'LOCAL' ? '2 Jugadores Locales + IA' : `${humanPlayers.length} / 4 Conectados`;
+
+  cfg.roles.forEach((r) => {
+    const occupant = humanPlayers.find(p => p.role === r.id);
+    const isMine = (appState.netMode === 'ONLINE' && occupant && occupant.peerId === appState.myPeerId);
+    const isP1 = (appState.netMode === 'LOCAL' && appState.myRole === r.id);
+    const isP2 = (appState.netMode === 'LOCAL' && appState.localP2Role === r.id);
+
+    const card = document.createElement('div');
+    card.className = `p-3.5 rounded-xl border transition flex flex-col justify-between ${
+      (isMine || isP1 || isP2) ? 'bg-red-950/30 border-red-500' : 'bg-black/60 border-gray-800'
+    }`;
+
+    const statusHtml = occupant
+      ? `<span class="text-xs font-bold text-emerald-400">👤 ${occupant.name}</span>`
+      : `<span class="text-xs text-gray-500">🤖 Libre (Cubierto por IA)</span>`;
+
+    let actionBtnHtml = '';
+    if (appState.netMode === 'ONLINE') {
+      if (!occupant) {
+        actionBtnHtml = `<button onclick="requestSelectRole(${r.id})" class="mt-2 w-full py-1.5 rounded bg-gray-800 hover:bg-red-600 text-xs font-bold text-white transition">ELEGIR ESTE ROL</button>`;
+      } else if (isMine) {
+        actionBtnHtml = `<div class="mt-2 text-center py-1 rounded bg-red-600/30 border border-red-500/50 text-[11px] text-red-300 font-bold">TU ROL ACTUAL</div>`;
+      }
+    } else {
+      actionBtnHtml = `
+        <div class="grid grid-cols-2 gap-1.5 mt-2">
+          <button onclick="assignLocalRole(1, ${r.id})" class="py-1 rounded text-[11px] font-bold ${isP1 ? 'bg-red-600 text-white' : 'bg-gray-800 text-gray-300'}">JUGADOR 1</button>
+          <button onclick="assignLocalRole(2, ${r.id})" class="py-1 rounded text-[11px] font-bold ${isP2 ? 'bg-emerald-600 text-black' : 'bg-gray-800 text-gray-300'}">JUGADOR 2</button>
+        </div>
+      `;
+    }
+
+    card.innerHTML = `
+      <div class="flex items-start gap-3">
+        <div class="w-12 h-12 shrink-0 bg-black/60 rounded-lg p-1 border border-gray-800">${SVG_ASSETS.getHelpySVG(r.helpy)}</div>
+        <div class="flex-1">
+          <div class="flex justify-between items-center gap-1">
+            <span class="font-bold text-sm text-white">${r.id + 1}. ${r.name}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-gray-900 border border-gray-700 text-amber-300 shrink-0">${r.badge}</span>
+          </div>
+          <p class="text-[11px] text-gray-400 mt-1 leading-snug">${r.desc}</p>
+        </div>
+      </div>
+      <div class="mt-2 pt-2 border-t border-gray-800/80">
+        <div class="flex justify-between items-center">${statusHtml}</div>
+        ${actionBtnHtml}
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+window.requestSelectRole = function(roleId) {
+  if (appState.isHost) {
+    const taken = appState.players.some(p => !p.isBot && p.role === roleId);
+    if (!taken) {
+      appState.myRole = roleId;
+      const me = appState.players.find(p => p.peerId === appState.myPeerId);
+      if (me) me.role = roleId;
+      broadcastLobbyState();
+      renderLobbyRoles();
+    }
+  } else if (appState.hostConn && appState.hostConn.open) {
+    appState.hostConn.send({ type: 'SELECT_ROLE', peerId: appState.myPeerId, role: roleId });
+  }
+};
+
+window.assignLocalRole = function(playerNum, roleId) {
+  if (playerNum === 1) {
+    if (appState.localP2Role === roleId) appState.localP2Role = appState.myRole;
+    appState.myRole = roleId;
+  } else {
+    if (appState.myRole === roleId) appState.myRole = appState.localP2Role;
+    appState.localP2Role = roleId;
+  }
+  appState.players[0].role = appState.myRole;
+  appState.players[1].role = appState.localP2Role;
+  renderLobbyRoles();
+};
+
+/**
+ * ============================================================================
+ * 8. SIMULACIÓN DE PARTIDA (FNAF 1 AL 4)
+ * ============================================================================
+ */
+let simInterval = null;
+let renderAnimId = null;
+
+function createInitialSimState(gameId) {
+  const base = {
+    gameId,
+    status: 'PLAYING',
+    endReason: '',
+    killer: 'FREDDY',
+    timeSeconds: 0,
+    maxSeconds: 150,
+    power: 100,
+    activeCam: 0,
+    camOpen: false
+  };
+  if (gameId === 1) return { ...base, doorL: false, doorR: false, lightL: false, lightR: false, doorLBroken: false, doorRBroken: false, camBroken: false, repairProgress: 0, bonniePos: 0, chicaPos: 0, freddyPos: 0, foxyStage: 0 };
+  if (gameId === 2) return { ...base, hallFlash: false, ventLightL: false, ventLightR: false, maskOn: false, oxygen: 100, musicBox: 100, foxyHall: 0, toyBonnieVent: 0, toyChicaVent: 0 };
+  if (gameId === 3) return { ...base, springtrapCam: 6, sealedVent: -1, officeVentClosed: false, errAudio: false, errCam: false, errVent: false, rebootProgress: 0, audioCooldown: 0, springtrapAtWindow: false };
+  if (gameId === 4) return { ...base, lookDir: 'CENTER', doorLClosed: false, doorRClosed: false, atBed: false, flashlightOn: false, nightmareL: 0, nightmareR: 0, freddles: 0 };
+}
+
+function startMatchAsHost() {
+  sfx.init();
+  appState.botFill = document.getElementById('chk-bot-fill').checked;
+  appState.sim = createInitialSimState(appState.selectedGame);
+
+  if (appState.netMode === 'ONLINE') {
+    broadcastToClients({ type: 'START_MATCH', selectedGame: appState.selectedGame, players: appState.players, sim: appState.sim });
+  }
+  startMatchClientUI();
+  if (simInterval) clearInterval(simInterval);
+  simInterval = setInterval(hostSimulationTick, 100);
+}
+
+function startMatchClientUI() {
+  sfx.startAmbience();
+  switchScreen('game');
+  const cfg = GAME_CONFIGS[appState.selectedGame];
+  const myRoleObj = cfg.roles[appState.myRole];
+
+  document.getElementById('hud-game-badge').textContent = `FNAF ${appState.selectedGame}`;
+  document.getElementById('hud-power-label').textContent = cfg.powerLabel;
+  document.getElementById('hud-helpy-avatar').innerHTML = SVG_ASSETS.getHelpySVG(myRoleObj.helpy);
+  document.getElementById('blind-helpy-big').innerHTML = SVG_ASSETS.getHelpySVG(myRoleObj.helpy);
+
+  if (appState.netMode === 'LOCAL') {
+    const p2Obj = cfg.roles[appState.localP2Role];
+    document.getElementById('hud-role-name').textContent = `J1: ${myRoleObj.short} | J2: ${p2Obj.short}`;
+  } else {
+    document.getElementById('hud-role-name').textContent = `ROL: ${myRoleObj.name.toUpperCase()}`;
+  }
+
+  configureAsymmetricVisibility();
+  buildControlsUI();
+  buildQuickPingsUI();
+
+  if (renderAnimId) cancelAnimationFrame(renderAnimId);
+  renderLoop();
+}
+
+function configureAsymmetricVisibility() {
+  const blindOverlay = document.getElementById('blind-overlay');
+  const blindDesc = document.getElementById('blind-role-desc');
+  document.getElementById('camera-overlay').classList.add('hidden');
+
+  const hasVision = (appState.netMode === 'ONLINE') ? (appState.myRole === 0) : (appState.myRole === 0 || appState.localP2Role === 0);
+  if (hasVision) {
+    blindOverlay.classList.add('hidden');
+  } else {
+    blindOverlay.classList.remove('hidden');
+    const roleInfo = GAME_CONFIGS[appState.selectedGame].roles[appState.myRole];
+    blindDesc.textContent = `${roleInfo.name}: ${roleInfo.desc}`;
+  }
+}
+
+function sendPlayerAction(role, action, payload = null) {
+  sfx.init();
+  animateHelpyReaction();
+  if (appState.isHost) applyPlayerAction(role, action, payload);
+  else if (appState.hostConn && appState.hostConn.open) appState.hostConn.send({ type: 'ACTION', role, action, payload });
+}
+
+function applyPlayerAction(role, action, payload) {
+  const s = appState.sim;
+  if (!s || s.status !== 'PLAYING') return;
+
+  if (s.gameId === 1) {
+    if (action === 'TOGGLE_DOOR_L' && !s.doorLBroken) { s.doorL = !s.doorL; sfx.doorSlam(); }
+    else if (action === 'TOGGLE_LIGHT_L') { s.lightL = !s.lightL; if (s.lightL) { s.lightR = false; sfx.lightBuzz(); } }
+    else if (action === 'TOGGLE_DOOR_R' && !s.doorRBroken) { s.doorR = !s.doorR; sfx.doorSlam(); }
+    else if (action === 'TOGGLE_LIGHT_R') { s.lightR = !s.lightR; if (s.lightR) { s.lightL = false; sfx.lightBuzz(); } }
+    else if (action === 'REPAIR_FNAF1') {
+      s.repairProgress += 25; sfx.camBlip();
+      if (s.repairProgress >= 100) { s.doorLBroken = false; s.doorRBroken = false; s.camBroken = false; s.repairProgress = 0; }
+    } else if (action === 'SELECT_CAM') { s.activeCam = payload; sfx.camBlip(); }
+  } else if (s.gameId === 2) {
+    if (action === 'FLASH_HALL') { s.hallFlash = !s.hallFlash; if (s.hallFlash) { s.ventLightL = false; s.ventLightR = false; sfx.lightBuzz(); } }
+    else if (action === 'VENT_L') { s.ventLightL = !s.ventLightL; if (s.ventLightL) { s.hallFlash = false; s.ventLightR = false; sfx.lightBuzz(); } }
+    else if (action === 'VENT_R') { s.ventLightR = !s.ventLightR; if (s.ventLightR) { s.hallFlash = false; s.ventLightL = false; sfx.lightBuzz(); } }
+    else if (action === 'TOGGLE_MASK') { s.maskOn = !s.maskOn; sfx.breathing(); }
+    else if (action === 'WIND_MUSIC') { s.musicBox = Math.min(100, s.musicBox + 9); sfx.musicBoxNote(Math.floor(s.musicBox / 10)); }
+    else if (action === 'FIX_SYSTEM_F2') { sfx.camBlip(); }
+    else if (action === 'SELECT_CAM') { s.activeCam = payload; sfx.camBlip(); }
+  } else if (s.gameId === 3) {
+    if (action === 'PLAY_AUDIO' && !s.errAudio && s.audioCooldown <= 0) {
+      const targetCam = payload !== null ? payload : Math.max(0, s.springtrapCam + 1);
+      s.audioCooldown = 3.5; sfx.audioLure();
+      if (Math.abs(targetCam - s.springtrapCam) <= 3) { s.springtrapCam = targetCam; s.springtrapAtWindow = false; }
+    } else if (action === 'TOGGLE_OFFICE_VENT') { s.officeVentClosed = !s.officeVentClosed; sfx.doorSlam(); }
+    else if (action === 'SEAL_CAM_VENT') { s.sealedVent = payload; sfx.doorSlam(); }
+    else if (action === 'REBOOT_ALL') {
+      s.rebootProgress += 34; sfx.camBlip();
+      if (s.rebootProgress >= 100) { s.errAudio = false; s.errCam = false; s.errVent = false; s.rebootProgress = 0; }
+    } else if (action === 'SELECT_CAM') { s.activeCam = payload; sfx.camBlip(); }
+  } else if (s.gameId === 4) {
+    if (action === 'LOOK_DIR') { s.lookDir = payload; sfx.camBlip(); }
+    else if (action === 'HOLD_DOOR_L') { s.doorLClosed = !s.doorLClosed; if (s.doorLClosed) { s.doorRClosed = false; s.atBed = false; sfx.doorSlam(); } }
+    else if (action === 'HOLD_DOOR_R') { s.doorRClosed = !s.doorRClosed; if (s.doorRClosed) { s.doorLClosed = false; s.atBed = false; sfx.doorSlam(); } }
+    else if (action === 'CHECK_BED') { s.atBed = !s.atBed; if (s.atBed) { s.doorLClosed = false; s.doorRClosed = false; } }
+    else if (action === 'TOGGLE_FLASHLIGHT') { s.flashlightOn = !s.flashlightOn; if (s.flashlightOn) sfx.lightBuzz(); }
+  }
+}
+
+function hostSimulationTick() {
+  const s = appState.sim;
+  if (!s || s.status !== 'PLAYING') return;
+
+  const dt = 0.1;
+  s.timeSeconds += dt;
+
+  if (s.timeSeconds >= s.maxSeconds) {
+    s.status = 'WIN';
+    s.endReason = '¡Sobreviviste hasta las 6:00 AM junto a tu equipo!';
+    broadcastToClients({ type: 'STATE_SYNC', sim: s });
+    endMatchScreen(true, s.endReason, 'FREDDY');
+    return;
+  }
+
+  const humanRoles = appState.players.filter(p => !p.isBot).map(p => p.role);
+  const hasBot = (roleId) => appState.botFill && !humanRoles.includes(roleId);
+  const difficulty = 0.35 + (s.timeSeconds / s.maxSeconds) * 0.65;
+
+  if (s.gameId === 1) {
+    let drain = 0.22 + (s.doorL ? 0.45 : 0) + (s.doorR ? 0.45 : 0) + ((s.lightL || s.lightR) ? 0.25 : 0);
+    s.power = Math.max(0, s.power - drain * dt);
+    if (s.power <= 0) {
+      s.doorL = false; s.doorR = false; s.lightL = false; s.lightR = false;
+      if (Math.random() < 0.04) triggerLose('Freddy Fazbear (Sin Energía)', 'FREDDY');
+    }
+    if (Math.random() < 0.045 * difficulty) { s.bonniePos = Math.min(3, s.bonniePos + 1); if (s.bonniePos === 2) sfx.footsteps(); }
+    if (Math.random() < 0.042 * difficulty) { s.chicaPos = Math.min(3, s.chicaPos + 1); if (s.chicaPos === 2) sfx.footsteps(); }
+    if (Math.random() < 0.03 * difficulty) s.foxyStage = Math.min(3, s.foxyStage + 1);
+    if (Math.random() < 0.008 * difficulty) s.doorLBroken = true;
+    if (Math.random() < 0.008 * difficulty) s.doorRBroken = true;
+
+    if (s.bonniePos === 3 && Math.random() < 0.12) {
+      if (s.doorL) { s.bonniePos = 0; sfx.doorSlam(); } else triggerLose('Bonnie entró por la Puerta Izquierda', 'BONNIE');
+    }
+    if (s.chicaPos === 3 && Math.random() < 0.12) {
+      if (s.doorR) { s.chicaPos = 0; sfx.doorSlam(); } else triggerLose('Chica entró por la Puerta Derecha', 'CHICA');
+    }
+    if (s.foxyStage === 3 && Math.random() < 0.16) {
+      if (s.doorL) { s.foxyStage = 0; s.power = Math.max(0, s.power - 8); sfx.doorSlam(); } else triggerLose('Foxy corrió por el pasillo izquierdo', 'FOXY');
+    }
+    if (hasBot(1)) { if ((s.bonniePos >= 3 || s.foxyStage >= 3) && !s.doorLBroken) s.doorL = true; else if (s.bonniePos < 2 && s.foxyStage < 2) s.doorL = false; }
+    if (hasBot(2)) { if (s.chicaPos >= 3 && !s.doorRBroken) s.doorR = true; else if (s.chicaPos < 2) s.doorR = false; }
+    if (hasBot(0) && (s.doorLBroken || s.doorRBroken)) { s.repairProgress += 15; if (s.repairProgress >= 100) { s.doorLBroken = false; s.doorRBroken = false; s.repairProgress = 0; } }
+  } else if (s.gameId === 2) {
+    if (s.hallFlash) s.power = Math.max(0, s.power - 1.1 * dt);
+    s.musicBox = Math.max(0, s.musicBox - (1.8 * difficulty) * dt);
+    if (s.maskOn) {
+      s.oxygen = Math.max(0, s.oxygen - 14 * dt);
+      if (s.oxygen <= 0) triggerLose('Te quedaste sin oxígeno por usar demasiado la máscara', 'PUPPET');
+    } else s.oxygen = Math.min(100, s.oxygen + 18 * dt);
+
+    if (s.musicBox <= 0) triggerLose('Puppet salió de la Caja de Música', 'PUPPET');
+    if (Math.random() < 0.05 * difficulty) s.foxyHall = Math.min(3, s.foxyHall + 1);
+    if (Math.random() < 0.045 * difficulty) s.toyBonnieVent = Math.min(3, s.toyBonnieVent + 1);
+    if (Math.random() < 0.045 * difficulty) s.toyChicaVent = Math.min(3, s.toyChicaVent + 1);
+
+    if (s.hallFlash && s.power > 0 && s.foxyHall > 0) s.foxyHall = Math.max(0, s.foxyHall - 0.35);
+    if (s.foxyHall >= 3 && Math.random() < 0.12) triggerLose('Withered Foxy saltó desde el pasillo central', 'FOXY');
+    if (s.toyBonnieVent >= 3) { if (s.maskOn) s.toyBonnieVent = 0; else if (Math.random() < 0.1) triggerLose('Toy Bonnie salió del conducto derecho', 'TOY BONNIE'); }
+    if (s.toyChicaVent >= 3) { if (s.maskOn) s.toyChicaVent = 0; else if (Math.random() < 0.1) triggerLose('Toy Chica salió del conducto izquierdo', 'TOY CHICA'); }
+
+    if (hasBot(1)) s.hallFlash = (s.foxyHall >= 2 && s.power > 15);
+    if (hasBot(2)) s.maskOn = (s.toyBonnieVent >= 3 || s.toyChicaVent >= 3);
+    if (hasBot(3) && s.musicBox < 45) s.musicBox = Math.min(100, s.musicBox + 4);
+  } else if (s.gameId === 3) {
+    if (s.audioCooldown > 0) s.audioCooldown = Math.max(0, s.audioCooldown - dt);
+    if (Math.random() < 0.012 * difficulty) s.errAudio = true;
+    if (Math.random() < 0.010 * difficulty) s.errCam = true;
+    if (Math.random() < 0.010 * difficulty) s.errVent = true;
+
+    if (s.errVent) {
+      s.power = Math.max(0, s.power - 3.5 * dt);
+      if (s.power <= 0) triggerLose('Fallo crítico de ventilación (Alucinaciones)', 'SPRINGTRAP');
+    } else s.power = Math.min(100, s.power + 2 * dt);
+
+    if (Math.random() < 0.048 * difficulty && s.sealedVent !== s.springtrapCam) s.springtrapCam = Math.max(0, s.springtrapCam - 1);
+    if (s.springtrapCam === 0) {
+      s.springtrapAtWindow = true;
+      if (Math.random() < 0.11) {
+        if (s.officeVentClosed) { s.springtrapCam = 3; s.springtrapAtWindow = false; }
+        else triggerLose('Springtrap entró a tu oficina', 'SPRINGTRAP');
+      }
+    }
+    if (hasBot(1) && s.springtrapCam <= 2 && !s.errAudio && s.audioCooldown <= 0) { s.springtrapCam = 4; s.audioCooldown = 4; }
+    if (hasBot(2) && (s.errAudio || s.errCam || s.errVent)) { s.errAudio = false; s.errCam = false; s.errVent = false; }
+    if (hasBot(0)) s.officeVentClosed = s.springtrapAtWindow;
+  } else if (s.gameId === 4) {
+    if (Math.random() < 0.045 * difficulty) { s.nightmareL = Math.min(2, s.nightmareL + 1); if (s.nightmareL === 2) sfx.breathing(); }
+    if (Math.random() < 0.045 * difficulty) { s.nightmareR = Math.min(2, s.nightmareR + 1); if (s.nightmareR === 2) sfx.breathing(); }
+    if (Math.random() < 0.05 * difficulty) s.freddles = Math.min(3, s.freddles + 1);
+
+    if (s.flashlightOn) {
+      if (s.nightmareL === 2 && !s.doorLClosed) triggerLose('Alumbraste a Nightmare Bonnie respirando en la puerta L', 'NIGHTMARE');
+      if (s.nightmareR === 2 && !s.doorRClosed) triggerLose('Alumbraste a Nightmare Chica respirando en la puerta R', 'NIGHTMARE');
+      if (s.nightmareL === 1) s.nightmareL = 0;
+      if (s.nightmareR === 1) s.nightmareR = 0;
+      if (s.atBed && s.freddles > 0) s.freddles = Math.max(0, s.freddles - 1);
+    }
+    if (s.doorLClosed && s.nightmareL === 2 && Math.random() < 0.25) s.nightmareL = 0;
+    if (s.doorRClosed && s.nightmareR === 2 && Math.random() < 0.25) s.nightmareR = 0;
+
+    if (s.nightmareL === 2 && !s.doorLClosed && Math.random() < 0.08) triggerLose('Nightmare Bonnie atacó desde la izquierda', 'NIGHTMARE');
+    if (s.nightmareR === 2 && !s.doorRClosed && Math.random() < 0.08) triggerLose('Nightmare Chica atacó desde la derecha', 'NIGHTMARE');
+    if (s.freddles >= 3 && Math.random() < 0.09) triggerLose('Nightmare Freddy apareció en la cama', 'NIGHTMARE');
+
+    if (hasBot(1)) {
+      if (s.nightmareL === 2) { s.doorLClosed = true; s.doorRClosed = false; }
+      else if (s.nightmareR === 2) { s.doorRClosed = true; s.doorLClosed = false; }
+      else { s.doorLClosed = false; s.doorRClosed = false; }
+    }
+    if (hasBot(2)) s.atBed = (s.freddles >= 2);
+    if (hasBot(3)) s.flashlightOn = (s.atBed && s.freddles > 0);
+  }
+
+  broadcastToClients({ type: 'STATE_SYNC', sim: s });
+}
+
+function triggerLose(reason, killerKey = 'FREDDY') {
+  const s = appState.sim;
+  if (!s || s.status !== 'PLAYING') return;
+  s.status = 'LOSE';
+  s.endReason = reason;
+  s.killer = killerKey;
+  broadcastToClients({ type: 'STATE_SYNC', sim: s });
+  endMatchScreen(false, reason, killerKey);
+}
+
+/**
+ * ============================================================================
+ * 9. CONTROLES POR ROL Y PINGS
+ * ============================================================================
+ */
+function buildControlsUI() {
+  const container = document.getElementById('role-controls-container');
+  container.innerHTML = '';
+
+  const rolesToRender = (appState.netMode === 'LOCAL')
+    ? [{ label: '🎮 JUGADOR 1 (ARRIBA)', role: appState.myRole }, { label: '📱 JUGADOR 2 (ABAJO)', role: appState.localP2Role }]
+    : [{ label: '🎛️ TU TERMINAL DE CONTROL', role: appState.myRole }];
+
+  rolesToRender.forEach((entry) => {
+    const box = document.createElement('div');
+    box.className = 'bg-black/70 border border-gray-800 rounded-xl p-3 space-y-2';
+    const roleMeta = GAME_CONFIGS[appState.selectedGame].roles[entry.role];
+
+    box.innerHTML = `
+      <div class="flex justify-between items-center border-b border-gray-800 pb-1.5">
+        <div class="flex items-center gap-2">
+          <div class="w-6 h-6">${SVG_ASSETS.getHelpySVG(roleMeta.helpy)}</div>
+          <span class="text-[11px] font-bold text-red-400">${entry.label}</span>
+        </div>
+        <span class="text-xs font-bold text-white">${roleMeta.name}</span>
+      </div>
+      <div id="ctrl-slot-${entry.role}" class="grid grid-cols-2 gap-2 pt-1"></div>
+    `;
+    container.appendChild(box);
+    populateRoleButtons(entry.role, box.querySelector(`#ctrl-slot-${entry.role}`));
+  });
+}
+
+function populateRoleButtons(roleId, targetEl) {
+  const g = appState.selectedGame;
+  if (g === 1) {
+    if (roleId === 0) targetEl.innerHTML = `<button id="btn-f1-rep" onclick="sendPlayerAction(0, 'REPAIR_FNAF1')" class="col-span-2 py-4 rounded-lg btn-retro font-bold text-sm text-amber-300">🔧 MANTENIMIENTO / REPARAR (0%)</button><div id="status-f1-office" class="col-span-2 text-xs text-gray-400 text-center">Sistemas operativos</div>`;
+    else if (roleId === 1) targetEl.innerHTML = `<button id="btn-f1-doorL" onclick="sendPlayerAction(1, 'TOGGLE_DOOR_L')" class="py-5 rounded-lg btn-retro font-bold text-sm">🚪 PUERTA IZQ</button><button id="btn-f1-lightL" onclick="sendPlayerAction(1, 'TOGGLE_LIGHT_L')" class="py-5 rounded-lg btn-retro font-bold text-sm">💡 LUZ IZQ</button>`;
+    else if (roleId === 2) targetEl.innerHTML = `<button id="btn-f1-doorR" onclick="sendPlayerAction(2, 'TOGGLE_DOOR_R')" class="py-5 rounded-lg btn-retro font-bold text-sm">🚪 PUERTA DER</button><button id="btn-f1-lightR" onclick="sendPlayerAction(2, 'TOGGLE_LIGHT_R')" class="py-5 rounded-lg btn-retro font-bold text-sm">💡 LUZ DER</button>`;
+    else if (roleId === 3) targetEl.innerHTML = `<button onclick="openCameraMonitor()" class="col-span-2 py-5 rounded-lg btn-retro btn-active-green font-bold text-sm">📹 ABRIR MONITOR DE CÁMARAS</button>`;
+  } else if (g === 2) {
+    if (roleId === 0) targetEl.innerHTML = `<button onclick="sendPlayerAction(0, 'FIX_SYSTEM_F2')" class="col-span-2 py-4 rounded-lg btn-retro font-bold text-sm text-amber-300">🛠️ REINICIAR SENSORES DE OFICINA</button>`;
+    else if (roleId === 1) targetEl.innerHTML = `<button id="btn-f2-flash" onclick="sendPlayerAction(1, 'FLASH_HALL')" class="col-span-2 py-4 rounded-lg btn-retro font-bold text-sm">🔦 LINTERNA PASILLO CENTRAL</button><button id="btn-f2-ventL" onclick="sendPlayerAction(1, 'VENT_L')" class="py-3 rounded-lg btn-retro font-bold text-xs">💡 CONDUCTO L</button><button id="btn-f2-ventR" onclick="sendPlayerAction(1, 'VENT_R')" class="py-3 rounded-lg btn-retro font-bold text-xs">💡 CONDUCTO R</button>`;
+    else if (roleId === 2) targetEl.innerHTML = `<button id="btn-f2-mask" onclick="sendPlayerAction(2, 'TOGGLE_MASK')" class="col-span-2 py-5 rounded-lg btn-retro font-bold text-sm">🎭 PONER / QUITAR MÁSCARA</button><div id="status-f2-oxy" class="col-span-2 text-xs text-center text-cyan-400">Oxígeno: 100%</div>`;
+    else if (roleId === 3) targetEl.innerHTML = `<button id="btn-f2-music" onclick="sendPlayerAction(3, 'WIND_MUSIC')" class="col-span-2 py-4 rounded-lg btn-retro btn-active-amber font-bold text-sm">🎵 DAR CUERDA CAJA MÚSICA</button><button onclick="openCameraMonitor()" class="col-span-2 py-3 rounded-lg btn-retro font-bold text-xs">📹 VER CÁMARAS</button>`;
+  } else if (g === 3) {
+    if (roleId === 0) targetEl.innerHTML = `<button id="btn-f3-vent" onclick="sendPlayerAction(0, 'TOGGLE_OFFICE_VENT')" class="col-span-2 py-5 rounded-lg btn-retro font-bold text-sm">🛡️ SELLAR DUCTO OFICINA</button>`;
+    else if (roleId === 1) targetEl.innerHTML = `<button id="btn-f3-audio" onclick="sendPlayerAction(1, 'PLAY_AUDIO', null)" class="col-span-2 py-5 rounded-lg btn-retro btn-active-amber font-bold text-sm">🔊 PLAY AUDIO (ATRAER SPRINGTRAP)</button>`;
+    else if (roleId === 2) targetEl.innerHTML = `<button id="btn-f3-reboot" onclick="sendPlayerAction(2, 'REBOOT_ALL')" class="col-span-2 py-5 rounded-lg btn-retro font-bold text-sm text-emerald-300">🔄 REBOOT ALL SYSTEMS</button>`;
+    else if (roleId === 3) targetEl.innerHTML = `<button onclick="openCameraMonitor()" class="col-span-2 py-5 rounded-lg btn-retro btn-active-green font-bold text-sm">📹 MONITOR CÁMARAS FAZBEAR</button>`;
+  } else if (g === 4) {
+    if (roleId === 0) targetEl.innerHTML = `<button onclick="sendPlayerAction(0, 'LOOK_DIR', 'LEFT')" class="py-3 rounded-lg btn-retro font-bold text-xs">👀 MIRAR IZQ</button><button onclick="sendPlayerAction(0, 'LOOK_DIR', 'RIGHT')" class="py-3 rounded-lg btn-retro font-bold text-xs">👀 MIRAR DER</button><button onclick="sendPlayerAction(0, 'LOOK_DIR', 'CENTER')" class="py-3 rounded-lg btn-retro font-bold text-xs">🏠 CENTRO</button><button onclick="sendPlayerAction(0, 'LOOK_DIR', 'BED')" class="py-3 rounded-lg btn-retro font-bold text-xs">🛏️ MIRAR CAMA</button>`;
+    else if (roleId === 1) targetEl.innerHTML = `<button id="btn-f4-doorL" onclick="sendPlayerAction(1, 'HOLD_DOOR_L')" class="py-5 rounded-lg btn-retro font-bold text-sm">🚪 CERRAR PUERTA L</button><button id="btn-f4-doorR" onclick="sendPlayerAction(1, 'HOLD_DOOR_R')" class="py-5 rounded-lg btn-retro font-bold text-sm">🚪 CERRAR PUERTA R</button>`;
+    else if (roleId === 2) targetEl.innerHTML = `<button id="btn-f4-bed" onclick="sendPlayerAction(2, 'CHECK_BED')" class="col-span-2 py-5 rounded-lg btn-retro font-bold text-sm">🛏️ VOLTEAR A VIGILAR LA CAMA</button>`;
+    else if (roleId === 3) targetEl.innerHTML = `<button id="btn-f4-flash" onclick="sendPlayerAction(3, 'TOGGLE_FLASHLIGHT')" class="col-span-2 py-5 rounded-lg btn-retro font-bold text-sm">🔦 ENCENDER / APAGAR LINTERNA</button>`;
+  }
+}
+
+function buildQuickPingsUI() {
+  const container = document.getElementById('quick-pings');
+  container.innerHTML = '';
+  GAME_CONFIGS[appState.selectedGame].pings.forEach(text => {
+    const btn = document.createElement('button');
+    btn.className = 'btn-retro rounded px-2 py-2 text-[11px] text-amber-300 font-bold truncate';
+    btn.textContent = text;
+    btn.onclick = () => triggerQuickPing(text);
+    container.appendChild(btn);
+  });
+}
+
+function triggerQuickPing(text) {
+  const now = Date.now();
+  if (now - appState.lastPingTime < 1500) return;
+  appState.lastPingTime = now;
+
+  const rShort = GAME_CONFIGS[appState.selectedGame].roles[appState.myRole].short;
+  addCommsMessage(appState.playerName, rShort, text);
+
+  if (appState.netMode === 'ONLINE') {
+    if (appState.isHost) broadcastToClients({ type: 'PING', name: appState.playerName, role: appState.myRole, text });
+    else if (appState.hostConn && appState.hostConn.open) appState.hostConn.send({ type: 'PING', peerId: appState.myPeerId, role: appState.myRole, text });
+  }
+}
+
+/**
+ * ============================================================================
+ * 10. MONITOR DE CÁMARAS CRT CON MAPA Y SVG
+ * ============================================================================
+ */
+window.openCameraMonitor = function() {
+  const s = appState.sim;
+  if (!s) return;
+  if (s.gameId === 1 && s.camBroken) { showToast('¡Cámaras dañadas! Pide reparación a Oficina.', 'error'); return; }
+  if (s.gameId === 3 && s.errCam) { showToast('¡Error de Video! Pide Reboot.', 'error'); return; }
+
+  document.getElementById('camera-overlay').classList.remove('hidden');
+  s.camOpen = true;
+  sfx.camBlip();
+
+  const cams = GAME_CONFIGS[s.gameId].cams;
+  const btnGrid = document.getElementById('cam-buttons');
+  btnGrid.innerHTML = '';
+
+  cams.forEach((cName, idx) => {
+    const b = document.createElement('button');
+    b.className = `py-2 px-1 rounded text-[10px] font-bold border ${s.activeCam === idx ? 'bg-emerald-700 border-emerald-400 text-white' : 'bg-gray-900 border-gray-700 text-gray-300'}`;
+    b.textContent = cName.split(' ')[0] + ' ' + (cName.split(' ')[1] || '');
+    b.onclick = () => {
+      sendPlayerAction(3, 'SELECT_CAM', idx);
+      document.getElementById('cam-title').textContent = cName;
+    };
+    btnGrid.appendChild(b);
+  });
+  document.getElementById('cam-title').textContent = cams[s.activeCam] || 'CAM 01';
+};
+
+document.getElementById('btn-close-cam').onclick = () => {
+  document.getElementById('camera-overlay').classList.add('hidden');
+  if (appState.sim) appState.sim.camOpen = false;
+  sfx.camBlip();
+};
+
+/**
+ * ============================================================================
+ * 11. RENDERIZADO OFICINA 3D EN PERSPECTIVA + ANIMATRÓNICOS SVG
+ * ============================================================================
+ */
+function renderLoop() {
+  if (appState.mode !== 'GAME') return;
+  updateHUDAndButtons();
+  renderMainOfficeCanvas();
+  if (!document.getElementById('camera-overlay').classList.contains('hidden')) renderCameraCanvas();
+  renderAnimId = requestAnimationFrame(renderLoop);
+}
+
+function updateHUDAndButtons() {
+  const s = appState.sim;
+  if (!s) return;
+
+  const hourInt = Math.floor((s.timeSeconds / s.maxSeconds) * 6);
+  document.getElementById('hud-clock').textContent = `${hourInt === 0 ? 12 : hourInt}:00 AM`;
+
+  const pVal = Math.ceil(s.power);
+  const pEl = document.getElementById('hud-power-val');
+  pEl.textContent = `${pVal}%`;
+  pEl.className = `font-bold text-xs sm:text-base leading-none ${pVal > 50 ? 'text-emerald-400' : pVal > 20 ? 'text-amber-400' : 'text-red-500 animate-pulse-fast'}`;
+
+  if (s.gameId === 1) {
+    toggleBtnClass('btn-f1-doorL', s.doorL, 'btn-active-red');
+    toggleBtnClass('btn-f1-lightL', s.lightL, 'btn-active-amber');
+    toggleBtnClass('btn-f1-doorR', s.doorR, 'btn-active-red');
+    toggleBtnClass('btn-f1-lightR', s.lightR, 'btn-active-amber');
+    const repBtn = document.getElementById('btn-f1-rep');
+    if (repBtn) repBtn.textContent = `🔧 REPARAR SISTEMAS (${s.repairProgress}%)`;
+    const stOffice = document.getElementById('status-f1-office');
+    if (stOffice) {
+      const errs = [];
+      if (s.doorLBroken) errs.push('PUERTA L TRABADA');
+      if (s.doorRBroken) errs.push('PUERTA R TRABADA');
+      stOffice.textContent = errs.length ? '⚠️ ' + errs.join(' | ') : '✅ Sistemas operativos';
+      stOffice.className = errs.length ? 'col-span-2 text-xs text-red-400 font-bold text-center animate-pulse' : 'col-span-2 text-xs text-emerald-400 text-center';
+    }
+  } else if (s.gameId === 2) {
+    toggleBtnClass('btn-f2-flash', s.hallFlash, 'btn-active-amber');
+    toggleBtnClass('btn-f2-ventL', s.ventLightL, 'btn-active-amber');
+    toggleBtnClass('btn-f2-ventR', s.ventLightR, 'btn-active-amber');
+    toggleBtnClass('btn-f2-mask', s.maskOn, 'btn-active-red');
+    const oxy = document.getElementById('status-f2-oxy');
+    if (oxy) oxy.textContent = `Oxígeno: ${Math.ceil(s.oxygen)}% | Caja Música: ${Math.ceil(s.musicBox)}%`;
+  } else if (s.gameId === 3) {
+    toggleBtnClass('btn-f3-vent', s.officeVentClosed, 'btn-active-red');
+    const reb = document.getElementById('btn-f3-reboot');
+    if (reb) {
+      const hasErr = s.errAudio || s.errCam || s.errVent;
+      reb.textContent = hasErr ? `⚠️ ERROR DETECTADO - REBOOT (${s.rebootProgress}%)` : '✅ SISTEMAS OK (REBOOT)';
+      toggleBtnClass('btn-f3-reboot', hasErr, 'btn-active-red');
+    }
+  } else if (s.gameId === 4) {
+    toggleBtnClass('btn-f4-doorL', s.doorLClosed, 'btn-active-red');
+    toggleBtnClass('btn-f4-doorR', s.doorRClosed, 'btn-active-red');
+    toggleBtnClass('btn-f4-bed', s.atBed, 'btn-active-amber');
+    toggleBtnClass('btn-f4-flash', s.flashlightOn, 'btn-active-green');
+  }
+}
+
+function toggleBtnClass(id, condition, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  if (condition) el.classList.add(cls); else el.classList.remove(cls);
+}
+
+function drawSVGAnimatronicOnCanvas(ctx, key, cx, cy, size, label) {
+  const img = getCachedAnimatronicImg(key);
+  ctx.save();
+  if (img && img.complete) {
+    ctx.drawImage(img, cx - size / 2, cy - size / 2, size, size * 1.15);
+  }
+  if (label) {
+    ctx.fillStyle = '#ff1e38';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, cx, cy + size * 0.68);
+  }
+  ctx.restore();
+}
+
+function renderMainOfficeCanvas() {
+  const canvas = document.getElementById('game-canvas');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  if (canvas.width !== Math.floor(rect.width) || canvas.height !== Math.floor(rect.height)) {
+    canvas.width = Math.floor(rect.width);
+    canvas.height = Math.floor(rect.height);
+  }
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const s = appState.sim;
+  if (!s) return;
+
+  // 1. Fondo y Perspectiva 3D de Oficina (paredes laterales inclinadas + pared trasera)
+  const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.45, 20, w * 0.5, h * 0.5, w * 0.7);
+  bgGrad.addColorStop(0, '#14141d');
+  bgGrad.addColorStop(1, '#050508');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Líneas de fuga 3D
+  ctx.strokeStyle = '#252536';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(w * 0.2, h * 0.14, w * 0.6, h * 0.62);
+  ctx.beginPath();
+  ctx.moveTo(0, 0); ctx.lineTo(w * 0.2, h * 0.14);
+  ctx.moveTo(w, 0); ctx.lineTo(w * 0.8, h * 0.14);
+  ctx.moveTo(0, h); ctx.lineTo(w * 0.2, h * 0.76);
+  ctx.moveTo(w, h); ctx.lineTo(w * 0.8, h * 0.76);
+  ctx.stroke();
+
+  // Póster "CELEBRATE!" en la pared trasera
+  ctx.fillStyle = '#1e1b2e';
+  ctx.fillRect(w * 0.26, h * 0.20, w * 0.14, h * 0.22);
+  ctx.strokeStyle = '#f59e0b88';
+  ctx.strokeRect(w * 0.26, h * 0.20, w * 0.14, h * 0.22);
+  ctx.fillStyle = '#facc15';
+  ctx.font = 'bold 10px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('CELEBRATE!', w * 0.33, h * 0.24);
+
+  // Escritorio 3D
+  ctx.fillStyle = '#181824';
+  ctx.fillRect(w * 0.22, h * 0.72, w * 0.56, h * 0.28);
+  ctx.strokeStyle = '#ff1e3855';
+  ctx.strokeRect(w * 0.22, h * 0.72, w * 0.56, h * 0.28);
+
+  // Monitores parpadeantes en el escritorio
+  const blink = Math.sin(Date.now() * 0.015) > 0;
+  ctx.fillStyle = '#09090d';
+  ctx.fillRect(w * 0.27, h * 0.58, 44, 34);
+  ctx.fillStyle = blink ? '#064e3b' : '#022c22';
+  ctx.fillRect(w * 0.27 + 4, h * 0.58 + 4, 36, 24);
+
+  // Ventilador animado con sombra
+  const fanAngle = Date.now() * 0.025;
+  ctx.save();
+  ctx.translate(w * 0.5, h * 0.67);
+  ctx.fillStyle = 'rgba(0,0,0,0.45)';
+  ctx.beginPath(); ctx.ellipse(0, 24, 18, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#4b5563'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, 22); ctx.stroke();
+  ctx.rotate(fanAngle);
+  ctx.strokeStyle = '#9ca3af';
+  ctx.beginPath(); ctx.moveTo(-18, 0); ctx.lineTo(18, 0); ctx.stroke();
+  ctx.restore();
+
+  // 2. Renderizado por Capítulo
+  if (s.gameId === 1) {
+    // Puerta Izquierda + Haz de luz volumétrico
+    ctx.fillStyle = s.lightL ? 'rgba(250, 204, 21, 0.22)' : '#09090e';
+    ctx.fillRect(w * 0.03, h * 0.14, w * 0.14, h * 0.72);
+    if (s.lightL && s.bonniePos >= 3) drawSVGAnimatronicOnCanvas(ctx, 'BONNIE', w * 0.10, h * 0.48, 72, 'BONNIE');
+    if (s.doorL) {
+      ctx.fillStyle = '#27273a';
+      ctx.fillRect(w * 0.03, h * 0.14, w * 0.14, h * 0.72);
+      ctx.strokeStyle = '#ff1e38';
+      ctx.strokeRect(w * 0.03, h * 0.14, w * 0.14, h * 0.72);
+      ctx.fillStyle = '#ff1e38'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('CERRADA', w * 0.10, h * 0.5);
+    }
+
+    // Puerta Derecha
+    ctx.fillStyle = s.lightR ? 'rgba(250, 204, 21, 0.22)' : '#09090e';
+    ctx.fillRect(w * 0.83, h * 0.14, w * 0.14, h * 0.72);
+    if (s.lightR && s.chicaPos >= 3) drawSVGAnimatronicOnCanvas(ctx, 'CHICA', w * 0.90, h * 0.48, 72, 'CHICA');
+    if (s.doorR) {
+      ctx.fillStyle = '#27273a';
+      ctx.fillRect(w * 0.83, h * 0.14, w * 0.14, h * 0.72);
+      ctx.strokeStyle = '#ff1e38';
+      ctx.strokeRect(w * 0.83, h * 0.14, w * 0.14, h * 0.72);
+      ctx.fillStyle = '#ff1e38'; ctx.font = 'bold 11px monospace'; ctx.textAlign = 'center';
+      ctx.fillText('CERRADA', w * 0.90, h * 0.5);
+    }
+  } else if (s.gameId === 2) {
+    ctx.fillStyle = s.hallFlash ? 'rgba(250, 204, 21, 0.18)' : '#040406';
+    ctx.fillRect(w * 0.38, h * 0.18, w * 0.24, h * 0.52);
+    if (s.hallFlash && s.foxyHall > 0) drawSVGAnimatronicOnCanvas(ctx, 'FOXY', w * 0.5, h * 0.44, 78, `FOXY (NV.${Math.ceil(s.foxyHall)})`);
+
+    ctx.fillStyle = s.ventLightL ? 'rgba(250, 204, 21, 0.22)' : '#0a0a0f';
+    ctx.fillRect(w * 0.05, h * 0.54, w * 0.14, h * 0.22);
+    if (s.ventLightL && s.toyBonnieVent >= 2) drawSVGAnimatronicOnCanvas(ctx, 'TOY BONNIE', w * 0.12, h * 0.64, 56, 'TOY BONNIE');
+
+    ctx.fillStyle = s.ventLightR ? 'rgba(250, 204, 21, 0.22)' : '#0a0a0f';
+    ctx.fillRect(w * 0.81, h * 0.54, w * 0.14, h * 0.22);
+    if (s.ventLightR && s.toyChicaVent >= 2) drawSVGAnimatronicOnCanvas(ctx, 'TOY CHICA', w * 0.88, h * 0.64, 56, 'TOY CHICA');
+
+    if (s.maskOn) {
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 30;
+      ctx.strokeRect(0, 0, w, h);
+    }
+  } else if (s.gameId === 3) {
+    ctx.fillStyle = '#0c160f';
+    ctx.fillRect(w * 0.25, h * 0.18, w * 0.50, h * 0.44);
+    if (s.springtrapAtWindow) drawSVGAnimatronicOnCanvas(ctx, 'SPRINGTRAP', w * 0.5, h * 0.40, 88, 'SPRINGTRAP EN VENTANA');
+    if (s.officeVentClosed) {
+      ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+      ctx.fillRect(w * 0.25, h * 0.18, w * 0.50, h * 0.44);
+    }
+  } else if (s.gameId === 4) {
+    ctx.fillStyle = '#e5e5e5'; ctx.font = 'bold 13px monospace'; ctx.textAlign = 'left';
+    ctx.fillText(`MIRANDO: ${s.lookDir}`, w * 0.04, h * 0.09);
+
+    if (s.lookDir === 'LEFT' && s.nightmareL > 0) drawSVGAnimatronicOnCanvas(ctx, 'NIGHTMARE', w * 0.28, h * 0.46, 85, `NIGHTMARE IZQ (NV.${s.nightmareL})`);
+    else if (s.lookDir === 'RIGHT' && s.nightmareR > 0) drawSVGAnimatronicOnCanvas(ctx, 'NIGHTMARE', w * 0.72, h * 0.46, 85, `NIGHTMARE DER (NV.${s.nightmareR})`);
+    else if (s.lookDir === 'BED' && s.freddles > 0) drawSVGAnimatronicOnCanvas(ctx, 'FREDDLES', w * 0.5, h * 0.48, 82, `FREDDLES x${s.freddles}`);
+  }
+}
+
+function renderCameraCanvas() {
+  const canvas = document.getElementById('cam-canvas');
+  const rect = canvas.parentElement.getBoundingClientRect();
+  canvas.width = Math.floor(rect.width);
+  canvas.height = Math.floor(rect.height);
+  const ctx = canvas.getContext('2d');
+  const w = canvas.width;
+  const h = canvas.height;
+  const s = appState.sim;
+  if (!s) return;
+
+  ctx.fillStyle = '#070b08';
+  ctx.fillRect(0, 0, w, h);
+
+  // Estática CRT
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  for (let i = 0; i < 200; i++) ctx.fillRect(Math.random() * w, Math.random() * h, 3, 2);
+
+  // Sello REC arriba a la izquierda
+  ctx.fillStyle = '#ef4444';
+  ctx.beginPath(); ctx.arc(22, 22, 6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#e5e7eb'; ctx.font = 'bold 12px monospace'; ctx.textAlign = 'left';
+  ctx.fillText('REC // LIVE FEED', 34, 26);
+
+  // Mini mapa esquemático en esquina inferior derecha
+  ctx.strokeStyle = 'rgba(34, 197, 94, 0.5)';
+  ctx.strokeRect(w - 110, h - 75, 95, 60);
+  ctx.fillStyle = 'rgba(34, 197, 94, 0.25)';
+  ctx.fillRect(w - 72, h - 25, 20, 10); // Oficina
+
+  ctx.fillStyle = '#22c55e';
+  ctx.font = 'bold 14px monospace';
+  ctx.textAlign = 'center';
+
+  if (s.gameId === 1) {
+    let shown = false;
+    if (s.activeCam === 0 && s.bonniePos === 0) { drawSVGAnimatronicOnCanvas(ctx, 'BONNIE', w * 0.35, h * 0.48, 75, 'BONNIE'); shown = true; }
+    if (s.activeCam === 1 && s.bonniePos === 1) { drawSVGAnimatronicOnCanvas(ctx, 'BONNIE', w * 0.5, h * 0.48, 75, 'BONNIE'); shown = true; }
+    if (s.activeCam === 3 && s.bonniePos === 2) { drawSVGAnimatronicOnCanvas(ctx, 'BONNIE', w * 0.5, h * 0.48, 80, 'BONNIE PASILLO'); shown = true; }
+    if (s.activeCam === 0 && s.chicaPos === 0) { drawSVGAnimatronicOnCanvas(ctx, 'CHICA', w * 0.65, h * 0.48, 75, 'CHICA'); shown = true; }
+    if (s.activeCam === 5 && s.chicaPos === 2) { drawSVGAnimatronicOnCanvas(ctx, 'CHICA', w * 0.5, h * 0.48, 80, 'CHICA PASILLO'); shown = true; }
+    if (s.activeCam === 2) { drawSVGAnimatronicOnCanvas(ctx, 'FOXY', w * 0.5, h * 0.48, 78, `FOXY FASE ${s.foxyStage}/3`); shown = true; }
+    if (!shown) ctx.fillText('SIN ACTIVIDAD EN ESTA CÁMARA', w / 2, h / 2);
+  } else if (s.gameId === 2) {
+    drawSVGAnimatronicOnCanvas(ctx, 'PUPPET', w * 0.5, h * 0.46, 75, `CAJA MÚSICA: ${Math.ceil(s.musicBox)}% | FOXY: ${Math.ceil(s.foxyHall)}`);
+  } else if (s.gameId === 3) {
+    if (s.activeCam === s.springtrapCam) {
+      drawSVGAnimatronicOnCanvas(ctx, 'SPRINGTRAP', w * 0.5, h * 0.48, 88, '⚠️ ¡SPRINGTRAP AQUÍ!');
+    } else {
+      ctx.fillText(`RASTREANDO... (SPRINGTRAP EN CAM 0${s.springtrapCam + 1})`, w / 2, h / 2);
+    }
+  }
+}
+
+/**
+ * ============================================================================
+ * 12. PANTALLA FINAL CON JUMPSCARE SVG ANIMADO
+ * ============================================================================
+ */
+function endMatchScreen(isWin, reason, killerKey = 'FREDDY') {
+  if (simInterval) clearInterval(simInterval);
+  if (renderAnimId) cancelAnimationFrame(renderAnimId);
+
+  switchScreen('gameover');
+  const titleEl = document.getElementById('end-title');
+  const iconEl = document.getElementById('end-icon');
+  const reasonEl = document.getElementById('end-reason');
+  const statsEl = document.getElementById('end-stats');
+  const jumpStage = document.getElementById('jumpscare-stage');
+  const jumpHolder = document.getElementById('jumpscare-svg-holder');
+
+  if (isWin) {
+    sfx.win6AM();
+    jumpStage.classList.add('hidden');
+    iconEl.textContent = '🌅';
+    titleEl.textContent = '6:00 AM - ¡SOBREVIVIERON!';
+    titleEl.className = 'font-title text-3xl sm:text-4xl font-black text-emerald-400';
+  } else {
+    sfx.jumpscare();
+    jumpHolder.innerHTML = SVG_ASSETS.getAnimatronicSVG(killerKey);
+    jumpStage.classList.remove('hidden');
+    iconEl.textContent = '💀';
+    titleEl.textContent = '¡JUMPSCARE!';
+    titleEl.className = 'font-title text-3xl sm:text-4xl font-black text-red-500 neon-text';
+  }
+
+  reasonEl.textContent = reason;
+  const s = appState.sim;
+  statsEl.innerHTML = `
+    <div>Capítulo: <strong>FNAF ${appState.selectedGame}</strong></div>
+    <div>Tiempo sobrevivido: <strong>${Math.floor(s ? s.timeSeconds : 0)}s / 150s</strong></div>
+  `;
+}
+
+/**
+ * ============================================================================
+ * 13. EVENTOS INICIALES
+ * ============================================================================
+ */
+document.getElementById('menu-helpy-preview').innerHTML = SVG_ASSETS.getHelpySVG('guard');
+
+document.getElementById('btn-toggle-mute').addEventListener('click', (e) => {
+  sfx.muted = !sfx.muted;
+  if (sfx.muted) sfx.stopAmbience();
+  e.target.textContent = sfx.muted ? '🔇 AUDIO OFF' : '🔊 AUDIO ON';
+});
+
+document.querySelectorAll('.game-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.game-btn').forEach(b => b.classList.remove('btn-active-red'));
+    btn.classList.add('btn-active-red');
+    appState.selectedGame = parseInt(btn.dataset.game, 10);
+  });
+});
+
+document.getElementById('btn-create-online').addEventListener('click', initHostOnline);
+document.getElementById('btn-join-online').addEventListener('click', joinOnlineRoom);
+document.getElementById('btn-start-local').addEventListener('click', initLocal2P);
+
+document.getElementById('btn-leave-lobby').addEventListener('click', () => {
+  if (appState.peer) appState.peer.destroy();
+  switchScreen('menu');
+});
+
+document.getElementById('btn-start-match').addEventListener('click', () => {
+  if (appState.isHost) startMatchAsHost();
+});
+
+document.getElementById('btn-back-lobby').addEventListener('click', () => {
+  document.getElementById('jumpscare-stage').classList.add('hidden');
+  if (appState.isHost) {
+    broadcastToClients({ type: 'BACK_TO_LOBBY' });
+    enterLobbyUI();
+  } else {
+    enterLobbyUI();
+  }
+});
+
+document.getElementById('display-room-code').addEventListener('click', () => {
+  const code = appState.roomCode;
+  const tempInput = document.createElement('input');
+  tempInput.value = code;
+  document.body.appendChild(tempInput);
+  tempInput.select();
+  document.execCommand('copy');
+  document.body.removeChild(tempInput);
+  showToast(`Código ${code} copiado al portapapeles`, 'success');
+});
+
+window.addEventListener('keydown', (e) => {
+  if (appState.mode !== 'GAME' || !appState.sim) return;
+  const key = e.key.toLowerCase();
+  const g = appState.selectedGame;
+  if (g === 1) {
+    if (key === 'a') sendPlayerAction(1, 'TOGGLE_DOOR_L');
+    if (key === 'q') sendPlayerAction(1, 'TOGGLE_LIGHT_L');
+    if (key === 'd') sendPlayerAction(2, 'TOGGLE_DOOR_R');
+    if (key === 'e') sendPlayerAction(2, 'TOGGLE_LIGHT_R');
+    if (key === 'r') sendPlayerAction(0, 'REPAIR_FNAF1');
+  } else if (g === 2) {
+    if (key === ' ') sendPlayerAction(1, 'FLASH_HALL');
+    if (key === 'm') sendPlayerAction(2, 'TOGGLE_MASK');
+    if (key === 'w') sendPlayerAction(3, 'WIND_MUSIC');
+  } else if (g === 3) {
+    if (key === 'a') sendPlayerAction(1, 'PLAY_AUDIO', null);
+    if (key === 'r') sendPlayerAction(2, 'REBOOT_ALL');
+    if (key === 'v') sendPlayerAction(0, 'TOGGLE_OFFICE_VENT');
+  } else if (g === 4) {
+    if (key === 'a') sendPlayerAction(1, 'HOLD_DOOR_L');
+    if (key === 'd') sendPlayerAction(1, 'HOLD_DOOR_R');
+    if (key === 's') sendPlayerAction(2, 'CHECK_BED');
+    if (key === 'f') sendPlayerAction(3, 'TOGGLE_FLASHLIGHT');
+  }
+});
+</script>
+</body>
+</html>
